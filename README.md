@@ -2,6 +2,8 @@
 
 Tells your app whether someone is following a route, **also while the app is closed**.
 
+[![Watch the geo_corridor video](https://img.youtube.com/vi/CpeFAovJ66g/maxresdefault.jpg)](https://youtu.be/CpeFAovJ66g)
+
 You pass the route as a list of coordinates. The package keeps a small window of OS geofences around
 the device and moves it along the route, so a route of any length fits in the 20 geofences iOS allows.
 It tells you when the device makes progress, leaves the route, comes back, and arrives.
