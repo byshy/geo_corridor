@@ -151,6 +151,16 @@ GeoCorridor.handleBackground(
 - Ids that begin with `geo_corridor/` belong to this package. `removeAllGeoFences` removes them too;
   call `resume()` after it.
 
+## Finding out what happened
+
+```dart
+GeoCorridor.logger = (line) => myLogFile.add(line);
+```
+
+Set it in `main` and in your `callbackDispatcher`: they run in different isolates. It gets a line for
+every location and geofence event, what was decided, and which geofences changed. The lines contain
+locations, so do not collect them without telling your users.
+
 ## Good to know
 
 - One route at a time.

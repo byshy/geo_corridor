@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:path_provider/path_provider.dart';
 
+import '../core/log.dart';
 import '../core/ports.dart';
 
 /// Keeps the state in files of the app.
@@ -114,6 +115,7 @@ class FileCorridorStore implements CorridorStore {
         // the isolates that notice.
         try {
           lock.renameSync('${lock.path}.$token').deleteSync();
+          corridorLog(() => 'took over the lock of a stopped isolate');
         } on FileSystemException {
           // Another one was first.
         }

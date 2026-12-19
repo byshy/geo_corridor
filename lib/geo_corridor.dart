@@ -8,6 +8,7 @@ export 'package:geofence_foreground_service/models/notification_icon_data.dart';
 export 'src/core/engine.dart' show CorridorException, CorridorProgress;
 export 'src/core/event.dart';
 export 'src/core/geo_point.dart';
+export 'src/core/log.dart' show CorridorLogger;
 export 'src/core/settings.dart';
 export 'src/core/state.dart' show CorridorStatus;
 export 'src/geo_corridor.dart';

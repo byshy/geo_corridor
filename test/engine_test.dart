@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geo_corridor/src/core/engine.dart';
 import 'package:geo_corridor/src/core/event.dart';
 import 'package:geo_corridor/src/core/fence.dart';
+import 'package:geo_corridor/src/core/log.dart';
 import 'package:geo_corridor/src/core/ports.dart';
 import 'package:geo_corridor/src/core/settings.dart';
 import 'package:geo_corridor/src/core/state.dart';
@@ -275,6 +276,37 @@ void main() {
     await fix(engine(), 0);
     second = 0;
     expect((await fix(engine(), 2000)).single.type, CorridorEventType.progress);
+  });
+
+  test('the logger gets every decision, and may fail', () async {
+    addTearDown(() => corridorLogger = null);
+    final lines = <String>[];
+    corridorLogger = lines.add;
+    await start();
+    final id = monitor.fences.keys.firstWhere((id) => id.endsWith('/0'));
+    await fence(engine(), id, true, 0);
+    await fence(engine(), 'geo_corridor/5/0', true, 0);
+    await fix(engine(), 800);
+    monitor.limit = 3;
+    await engine().resume();
+    await engine().stop();
+    final all = lines.join('\n');
+    for (final part in [
+      'start: route of 2 points, 20000 m',
+      'fence: entered $id',
+      'events [progress]',
+      'fence ignored, of an earlier route',
+      'location: ',
+      'geofences: removed [',
+      'resume: onRoute',
+      'stop: was onRoute',
+    ]) {
+      expect(all, contains(part));
+    }
+
+    corridorLogger = (_) => throw StateError('disk full');
+    await start();
+    expect(await engine().current(), isNotNull);
   });
 
   test('resume, stop and locations without a route do nothing', () async {

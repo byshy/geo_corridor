@@ -4,6 +4,7 @@ import 'dart:developer';
 import 'event.dart';
 import 'fence.dart';
 import 'geo_point.dart';
+import 'log.dart';
 import 'ports.dart';
 import 'route_line.dart';
 import 'settings.dart';
@@ -218,6 +219,13 @@ class CorridorEngine {
       record.tracker = step.state;
       events = step.events;
     }
+    corridorLog(
+      () =>
+          'start: route of ${route.length} points, '
+          '${session.tracker.route.length.round()} m, slot ${session.slot}, '
+          'ownsService=$ownsService, settings=${settings.toJson()}, '
+          'from ${_fixText(fix)}${_stepText(record, events)}',
+    );
     await _apply(session, record, probe: fix == null);
     if (record.active.isEmpty &&
         record.tracker.status != CorridorStatus.arrived) {
@@ -237,6 +245,11 @@ class CorridorEngine {
     final loaded = await _load();
     if (loaded == null) return null;
     final (session, record) = loaded;
+    corridorLog(
+      () =>
+          'resume: ${record.tracker.status.name}, registered before: '
+          '${_keys(record.active)}, settled=${record.settled}',
+    );
     if (record.tracker.status == CorridorStatus.arrived) {
       // Killed right when it arrived: finish cleaning up.
       if (record.active.isNotEmpty) await _apply(session, record);
@@ -260,6 +273,7 @@ class CorridorEngine {
     final loaded = await _load();
     if (loaded == null) return;
     final (session, record) = loaded;
+    corridorLog(() => 'stop: was ${record.tracker.status.name}');
     final wasRunning = record.tracker.status != CorridorStatus.arrived;
     await _removeFences(session, record);
     await _clear();
@@ -273,10 +287,16 @@ class CorridorEngine {
         final (session, record) = loaded;
         if (record.tracker.status == CorridorStatus.arrived) return const [];
         final step = session.tracker.onFix(record.tracker, fix, _clock());
-        if (identical(step.state, record.tracker)) return const [];
+        if (identical(step.state, record.tracker)) {
+          corridorLog(() => 'location ignored: ${_fixText(fix)}');
+          return const [];
+        }
         record
           ..tracker = step.state
           ..appFixMs = fix.timestamp.millisecondsSinceEpoch;
+        corridorLog(
+          () => 'location: ${_fixText(fix)}${_stepText(record, step.events)}',
+        );
         await _apply(session, record);
         return step.events;
       });
@@ -290,13 +310,23 @@ class CorridorEngine {
     required bool entered,
     LocationFix? fix,
   }) => _store.exclusive(() async {
+    String what() => '${entered ? 'entered' : 'left'} $id, ${_fixText(fix)}';
     final loaded = await _load();
-    if (loaded == null) return const [];
+    if (loaded == null) {
+      corridorLog(() => 'fence ignored, no active route: ${what()}');
+      return const [];
+    }
     final (session, record) = loaded;
     final prefix = session.idOf('');
-    if (!id.startsWith(prefix)) return const []; // Of an earlier route.
+    if (!id.startsWith(prefix)) {
+      corridorLog(() => 'fence ignored, of an earlier route: ${what()}');
+      return const [];
+    }
     final key = id.substring(prefix.length);
-    if (!record.active.contains(key)) return const [];
+    if (!record.active.contains(key)) {
+      corridorLog(() => 'fence ignored, no longer registered: ${what()}');
+      return const [];
+    }
 
     final step = session.tracker.onFence(
       record.tracker,
@@ -306,6 +336,7 @@ class CorridorEngine {
       now: _clock(),
     );
     record.tracker = step.state;
+    corridorLog(() => 'fence: ${what()}${_stepText(record, step.events)}');
     for (final event in step.events) {
       record.pending.add(_Pending(record.nextPendingId++, 0, event));
     }
@@ -336,6 +367,7 @@ class CorridorEngine {
       try {
         done = await handler(next.event);
       } catch (error, stack) {
+        corridorLog(() => 'handler threw: $error');
         log(
           'The handler failed for $next',
           name: 'geo_corridor',
@@ -350,6 +382,11 @@ class CorridorEngine {
             .firstOrNull;
         if (record == null || stored == null) return;
         stored.attempts++;
+        corridorLog(
+          () =>
+              'handler ${done ? 'finished' : 'failed'} for '
+              '${stored.event.type.name}, attempt ${stored.attempts}',
+        );
         if (done || stored.attempts >= _maxAttempts) {
           record.pending.remove(stored);
         }
@@ -413,6 +450,13 @@ class CorridorEngine {
         record.refusedAtMs = added.length == missing.length ? null : nowMs;
       }
       record.settled = true;
+      corridorLog(
+        () =>
+            'geofences: removed ${_keys(surplus)}, added '
+            '${_keys(missing.map((f) => f.key).where(record.active.contains))}'
+            '${record.refusedAtMs == null ? '' : ', THE OS REFUSED SOME'}, '
+            'registered ${_keys(record.active)}',
+      );
     }
     await _store.write(_stateFile, record.encode());
 
@@ -426,6 +470,26 @@ class CorridorEngine {
     for (final key in record.active) {
       await _monitor.remove(session.idOf(key));
     }
+  }
+
+  // ---- Log --------------------------------------------------------------
+
+  static String _keys(Iterable<String> keys) => '[${keys.join(' ')}]';
+
+  String _fixText(LocationFix? fix) {
+    if (fix == null) return 'no location';
+    final age = _clock().difference(fix.timestamp).inMilliseconds / 1000;
+    return '${fix.point.latitude.toStringAsFixed(6)},'
+        '${fix.point.longitude.toStringAsFixed(6)} '
+        '±${fix.accuracyMeters?.round() ?? '?'} m, '
+        '${age.toStringAsFixed(1)} s old';
+  }
+
+  static String _stepText(_Record record, List<CorridorEvent> events) {
+    final tracker = record.tracker;
+    return ' -> ${tracker.status.name} at ${tracker.distance.round()} m, '
+        'inside ${_keys(tracker.inside)}, off votes ${tracker.offVotes}, '
+        'events ${_keys(events.map((e) => e.type.name))}';
   }
 
   // ---- Storage ----------------------------------------------------------
@@ -446,6 +510,7 @@ class CorridorEngine {
       }
       return (session!, record);
     } catch (error, stack) {
+      corridorLog(() => 'saved state cannot be read: $error');
       log(
         'Ignoring saved state that cannot be read',
         name: 'geo_corridor',

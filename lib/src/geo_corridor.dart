@@ -11,6 +11,7 @@ import 'package:geofence_foreground_service/models/notification_icon_data.dart';
 import 'core/engine.dart';
 import 'core/event.dart';
 import 'core/geo_point.dart';
+import 'core/log.dart';
 import 'core/route_line.dart';
 import 'core/settings.dart';
 import 'core/state.dart';
@@ -55,6 +56,13 @@ class GeoCorridor {
 
   final _engine = CorridorEngine(FileCorridorStore(), PluginFenceMonitor());
   ReceivePort? _port;
+
+  /// Gets a line for every location and geofence event, what was decided, and
+  /// which geofences changed. For finding out why something was (not) noticed.
+  ///
+  /// Holds for the isolate it is set in: set it in `main` and in the
+  /// `callbackDispatcher` function. The lines contain locations.
+  static set logger(CorridorLogger? logger) => corridorLogger = logger;
 
   late final _events = StreamController<CorridorEvent>.broadcast(
     onListen: _listenToBackground,
