@@ -358,7 +358,12 @@ class CorridorEngine {
     while (true) {
       final next = await _store.exclusive(() async {
         final record = (await _load())?.$2;
-        return record?.pending.where((p) => p.id > after).firstOrNull;
+        if (record == null) return null;
+        final next = record.pending.where((p) => p.id > after).firstOrNull;
+        // After arriving no event will follow to try the failed ones again.
+        return next == null && record.tracker.status == CorridorStatus.arrived
+            ? record.pending.firstOrNull
+            : next;
       });
       if (next == null) return;
       after = next.id;
@@ -418,6 +423,10 @@ class CorridorEngine {
       for (final fence in wanted)
         if (!record.settled || !record.active.contains(fence.key)) fence,
     ];
+    final again = {
+      for (final fence in missing)
+        if (record.active.contains(fence.key)) fence.key,
+    };
     final changes = surplus.isNotEmpty || (missing.isNotEmpty && mayRetry);
 
     if (changes || !record.settled) {
@@ -436,12 +445,17 @@ class CorridorEngine {
         final added = await _monitor.add(
           missing,
           session.idOf,
-          probe: probe
-              ? missing
-                    .where((f) => FenceKey.routeIndex(f.key) != null)
-                    .firstOrNull
-                    ?.key
-              : null,
+          probes: {
+            // A fast device can be out of its anchor before the OS first
+            // looks. Unreported, the window would never follow it.
+            ...missing.map((f) => f.key).where(FenceKey.isAnchor),
+            if (probe)
+              ...missing
+                  .map((f) => f.key)
+                  .where((key) => FenceKey.routeIndex(key) != null)
+                  .take(1),
+          },
+          again: again,
         );
         record.active.removeAll({
           for (final fence in missing)
@@ -458,12 +472,12 @@ class CorridorEngine {
             'registered ${_keys(record.active)}',
       );
     }
-    await _store.write(_stateFile, record.encode());
-
     if (record.tracker.status == CorridorStatus.arrived &&
         session.ownsService) {
+      // Before the write: if the app is killed in between, resume does it again.
       await _monitor.stopService();
     }
+    await _store.write(_stateFile, record.encode());
   }
 
   Future<void> _removeFences(_Session session, _Record record) async {

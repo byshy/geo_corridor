@@ -19,12 +19,16 @@ void report(String text) {
 
 String describe(CorridorEvent e) =>
     '${e.type.name} at=${e.distanceMeters.round()} '
-    'off=${e.offsetMeters?.round()} source=${e.source.name}';
+    'off=${e.offsetMeters?.round()} source=${e.source.name} '
+    'late=${DateTime.now().difference(e.time).inSeconds}';
 
 @pragma('vm:entry-point')
 void callbackDispatcher() {
+  GeoCorridor.logger = (line) => report('LOG $line');
   GeoCorridor.handleBackground(
     onEvent: (event) async {
+      // Work that takes a moment has to finish too, also after arriving.
+      await Future<void>.delayed(const Duration(seconds: 1));
       final now = await GeoCorridor.instance.current();
       report('BACKGROUND ${describe(event)} fences=${now?.activeFences}');
       return true;
@@ -35,6 +39,7 @@ void callbackDispatcher() {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const SizedBox());
+  GeoCorridor.logger = (line) => report('LOG $line');
 
   const service = CorridorService(
     callbackDispatcher: callbackDispatcher,
@@ -58,7 +63,8 @@ Future<void> main() async {
       // Few fences, so that the window has to move a lot.
       settings: const CorridorSettings.driving().copyWith(
         maxActiveFences: 6,
-        progressIntervalMeters: 800,
+        // Android may look every 20 seconds only: 800 m at the speed of the test.
+        progressIntervalMeters: 700,
       ),
       service: service,
     );

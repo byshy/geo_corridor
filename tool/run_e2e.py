@@ -2,14 +2,15 @@
 """Drives example/integration_test/drive.dart along a route, with a detour, on
 an Android emulator or an iOS simulator that is already booted:
 
-  python3 -I tool/run_e2e.py android emulator-5554 [open] [killed] [stopped] [rebooted]
-  python3 -I tool/run_e2e.py ios <simulator udid> [open] [killed]
+  python3 -I tool/run_e2e.py android emulator-5554 [open] [killed] [reopened] [swiped] [stopped] [rebooted]
+  python3 -I tool/run_e2e.py ios <simulator udid> [open] [killed] [reopened]
 
 `open` keeps the app running and in front. `killed` ends its process right
-after it started the route. On Android `stopped` does what Force stop in the
-settings does and opens the app again, and `rebooted` restarts the device. All
-of the platform run by default, about 5 minutes each. With
-`--no-build` the app of the last run is used.
+after it started the route. `reopened` does that too and opens it again, with
+the geofences still in place. On Android `swiped` removes it from the recent
+apps, `stopped` does what Force stop in the settings does and opens the app
+again, and `rebooted` restarts the device. All of the platform run by default,
+about 5 minutes each. With `--no-build` the app of the last run is used.
 
 An emulator does not move, so Google Maps is opened to make Android look at the
 location after the app was killed.
@@ -116,6 +117,25 @@ class Android(Device):
         self.open(MAPS)
         return before != '' and self.pid() != before
 
+    def swipe(self):
+        tasks = self.adb('shell', 'am', 'stack', 'list')
+        task = re.search(r'taskId=(\d+): ' + re.escape(ANDROID_ID), tasks)
+        if not task:
+            return False
+        self.adb('shell', 'am', 'stack', 'remove', task[1])
+        time.sleep(4)
+        gone = ANDROID_ID not in self.adb('shell', 'am', 'stack', 'list')
+        self.open(MAPS)
+        # Phones end a swiped app as soon as its foreground service stops. The
+        # emulator keeps it, so this does what they do.
+        service = f'dumpsys activity services {ANDROID_ID} | grep -q isForeground=true'
+        subprocess.Popen([ADB, '-s', self.serial, 'shell',
+                          'settings put global hide_error_dialogs 1; '
+                          f'while {service}; do sleep 0.1; done; am crash {ANDROID_ID}; '
+                          'sleep 5; settings delete global hide_error_dialogs'],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return gone
+
     def stop(self):
         self.adb('shell', 'am', 'force-stop', ANDROID_ID)
         time.sleep(2)
@@ -221,6 +241,12 @@ class Run:
         return False
 
     def drive(self, mode):
+        failed = self.failed
+        self._drive(mode)
+        if self.failed > failed:
+            print('\n'.join(l for l in self.device.log().splitlines() if 'CORRIDOR_' in l), flush=True)
+
+    def _drive(self, mode):
         device = self.device
         device.started = None
         device.install()
@@ -233,19 +259,32 @@ class Run:
         time.sleep(5)
         if mode == 'killed':
             self.check('killed: the process is gone', device.kill())
+        elif mode == 'reopened':
+            self.check('reopened: the process is gone', device.kill())
+            before = len(device.log())
+            device.launch()
+            self.check('reopened: the route goes on', self.wait('CORRIDOR_RESUMED', 60))
+            # Android may take more than 20 seconds to look.
+            self.wait(r'CORRIDOR_RESUMED[\s\S]*CORRIDOR_LOG fence: entered', 60)
+            time.sleep(5)
+            fences = re.findall(r'CORRIDOR_LOG fence: (entered|left) \S+/(\w+),', device.log()[before:])
+            self.check('reopened: reports the geofence the device is in, and no others',
+                       set(fences) == {('entered', '0')}, str(fences))
+        elif mode == 'swiped':
+            self.check('swiped: the app is gone from the recent ones', device.swipe())
         elif mode == 'stopped':
             self.check('stopped: the process is gone', device.stop())
         elif mode == 'rebooted':
             self.check('rebooted: the device is back', device.reboot())
         mark = len(device.log())
         device.started = time.time()
-        arrived = self.wait(' arrived ', 9000 / SPEED + 120)
+        kind = 'STREAM' if mode == 'open' else 'BACKGROUND'
+        arrived = self.wait(f'CORRIDOR_{kind} arrived ', 9000 / SPEED + 120)
         # The stream reports what the app noticed itself, the background handler the rest.
         log = device.log()[mark if mode != 'open' else 0:]
         lines = re.findall(r'CORRIDOR_((?:BACKGROUND|STREAM|RESUMED|FAILED|NO_LOC).*)', log)
         print('\n'.join(f'    {line}' for line in lines), flush=True)
 
-        kind = 'STREAM' if mode == 'open' else 'BACKGROUND'
         events = re.findall(kind + r' (\w+) at=(\d+) off=(\w+) source=(\w+)', log)
         names = [name for name, *_ in events]
         others = [name for name in names if name != 'progress']
@@ -260,6 +299,8 @@ class Run:
                        f'({back[1]} m)')
         self.check(f'{mode}: progress is reported', names.count('progress') >= 3,
                    f"({names.count('progress')})")
+        late = [int(n) for n in re.findall(kind + r' .* late=(-?\d+)', log)]
+        self.check(f'{mode}: every event is handled within 8 s', all(n <= 8 for n in late), str(late))
         if mode != 'open':
             self.check(f'{mode}: everything came from geofences',
                        all(source == 'geofence' for *_, source in events))
@@ -271,7 +312,8 @@ def main():
     platform, name, modes = sys.argv[1], sys.argv[2], sys.argv[3:]
     build = '--no-build' not in modes
     modes = [m for m in modes if m != '--no-build'] or (
-        ['open', 'killed', 'stopped', 'rebooted'] if platform == 'android' else ['open', 'killed'])
+        ['open', 'killed', 'reopened', 'swiped', 'stopped', 'rebooted'] if platform == 'android'
+        else ['open', 'killed', 'reopened'])
     device = Android(name) if platform == 'android' else IOS(name)
     run_ = Run(device)
     try:

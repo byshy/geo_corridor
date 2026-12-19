@@ -12,7 +12,12 @@ import '../core/ports.dart';
 class PluginFenceMonitor implements FenceMonitor {
   final _plugin = GeofenceForegroundService();
 
-  Zone _zone(Fence fence, String id, {required bool probe}) => Zone(
+  Zone _zone(
+    Fence fence,
+    String id, {
+    required bool probe,
+    required bool again,
+  }) => Zone(
     id: id,
     radius: fence.radiusMeters,
     coordinates: [LatLng.degree(fence.center.latitude, fence.center.longitude)],
@@ -21,6 +26,7 @@ class PluginFenceMonitor implements FenceMonitor {
       GeofenceEventType.enter,
       if (probe) GeofenceEventType.exit,
     ],
+    repeatInitialTrigger: again,
     notificationResponsivenessMs: 0,
   );
 
@@ -28,10 +34,17 @@ class PluginFenceMonitor implements FenceMonitor {
   Future<Set<String>> add(
     List<Fence> fences,
     String Function(String key) idOf, {
-    String? probe,
+    Set<String> probes = const {},
+    Set<String> again = const {},
   }) async {
     final zones = [
-      for (final f in fences) _zone(f, idOf(f.key), probe: f.key == probe),
+      for (final f in fences)
+        _zone(
+          f,
+          idOf(f.key),
+          probe: probes.contains(f.key),
+          again: again.contains(f.key),
+        ),
     ];
     if (await _plugin.addGeofenceZones(zones: zones)) {
       return {for (final f in fences) f.key};

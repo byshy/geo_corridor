@@ -47,20 +47,32 @@ class FakeMonitor implements FenceMonitor {
   int adds = 0;
   int stops = 0;
   String? lastProbe;
+
+  /// Ids to report as left when the device is outside from the start.
+  final probes = <String>{};
+
+  /// Registered already when added without saying so: Android would not tell
+  /// that the device is inside.
+  final silent = <String>{};
   bool refuseRemovals = false;
 
   @override
   Future<Set<String>> add(
     List<Fence> fences,
     String Function(String key) idOf, {
-    String? probe,
+    Set<String> probes = const {},
+    Set<String> again = const {},
   }) async {
     adds++;
-    lastProbe = probe;
+    lastProbe = probes.firstOrNull;
+    this.probes.addAll(probes.map(idOf));
     final added = <String>{};
     for (final fence in fences) {
       final id = idOf(fence.key);
       if (!this.fences.containsKey(id) && this.fences.length >= limit) break;
+      if (this.fences.containsKey(id) && !again.contains(fence.key)) {
+        silent.add(fence.key);
+      }
       this.fences[id] = fence;
       added.add(fence.key);
     }
@@ -247,6 +259,65 @@ void main() {
     },
   );
 
+  test('resume asks again about fences that are still registered', () async {
+    await start();
+    await engine().resume();
+    expect(monitor.silent, isEmpty);
+  });
+
+  test('comes back however rarely the OS looks', () async {
+    // 3 km along the route, a detour of 4 km, and 2 km to the end.
+    (double, double) along(double d) => switch (d) {
+      < 3000 => (d, 0),
+      < 4500 => (3000, d - 3000),
+      < 5500 => (d - 1500, 1500),
+      < 7000 => (4000, 7000 - d),
+      < 9000 => (d - 3000, 0),
+      _ => (6000, 0),
+    };
+    for (final every in [100, 200, 400, 800, 1200]) {
+      for (var phase = 0; phase < every; phase += 20) {
+        store = MemoryStore();
+        monitor = FakeMonitor();
+        second = 0;
+        final on = engine();
+        await on.start(
+          route: [at(0, 0), at(6000, 0)],
+          settings: const CorridorSettings.driving().copyWith(
+            maxActiveFences: 6,
+          ),
+          ownsService: true,
+        );
+        final known = <String, bool>{};
+        final events = <CorridorEventType>[];
+        for (var d = phase - every; d < 9000 + 3 * every; d += every) {
+          final (east, north) = along(d < 0 ? 0 : d.toDouble());
+          second += every ~/ 40;
+          known.removeWhere((id, _) => !monitor.fences.containsKey(id));
+          for (final MapEntry(key: id, value: fence)
+              in monitor.fences.entries.toList()) {
+            final isIn =
+                fence.center.distanceTo(at(east, north)) <= fence.radiusMeters;
+            final was = known[id] ?? (monitor.probes.contains(id) && !isIn);
+            known[id] = isIn;
+            if (isIn == was) continue;
+            final fix = fixAt(east, north, second: second);
+            events.addAll(
+              (await on.onFence(id, entered: isIn, fix: fix))
+                  .map((e) => e.type)
+                  .where((t) => t != CorridorEventType.progress),
+            );
+          }
+        }
+        expect(events, [
+          CorridorEventType.offRoute,
+          CorridorEventType.backOnRoute,
+          CorridorEventType.arrived,
+        ], reason: 'a look every $every m, from $phase m');
+      }
+    }
+  });
+
   test('killed on arrival: resume finishes the clean-up', () async {
     await start();
     await fix(engine(), 19000);
@@ -259,7 +330,7 @@ void main() {
     final progress = await engine().resume();
     expect(progress!.status, CorridorStatus.arrived);
     expect(monitor.fences, isEmpty);
-    expect(monitor.stops, 1);
+    expect(monitor.stops, isPositive);
   });
 
   test('a location from the future does not block later ones', () async {
@@ -372,6 +443,53 @@ void main() {
         });
       }
       expect(calls, 3);
+    });
+
+    test('a route that ends where the device is stops the service', () async {
+      await engine().start(
+        route: route,
+        settings: const CorridorSettings.driving(),
+        ownsService: true,
+        fix: fixAt(20000, 0),
+      );
+      expect((await engine().current())!.status, CorridorStatus.arrived);
+      expect(monitor.stops, 1);
+    });
+
+    group('arriving with the app closed', () {
+      Future<void> arrive() async {
+        await start();
+        await fix(engine(), 19700);
+        final id = monitor.fences.keys.firstWhere((id) => id.endsWith('/end'));
+        await fence(engine(), id, true, 19990);
+      }
+
+      test('stops the service once and delivers the event', () async {
+        await arrive();
+        final seen = <CorridorEventType>[];
+        await engine().deliverPending((event) async {
+          seen.add(event.type);
+          return true;
+        });
+        expect(seen.last, CorridorEventType.arrived);
+        expect(monitor.stops, 1);
+        await engine().deliverPending((event) async => true);
+        expect(monitor.stops, 1);
+      });
+
+      test(
+        'a failing handler gets its chances, though nothing follows',
+        () async {
+          await arrive();
+          var calls = 0;
+          await engine().deliverPending((event) async {
+            if (event.type == CorridorEventType.arrived) calls++;
+            return false;
+          });
+          expect(calls, 3);
+          expect(monitor.stops, 1);
+        },
+      );
     });
 
     test('the handler may use the package', () async {

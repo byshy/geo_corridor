@@ -134,10 +134,10 @@ packages:
     dependency: transitive
     description:
       name: geofence_foreground_service
-      sha256: "93b5234a9eeb9084e26c8e26f4f3a9efd222d74f893f7f6e63f35a039c74a387"
+      sha256: f82cb2f926b1b9a9da4f9b0cabe1ad7621e3531fcef435a94a7728c3fde78951
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.2"
+    version: "1.7.0"
   geolocator:
     dependency: "direct main"
     description:

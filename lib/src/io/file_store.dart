@@ -12,15 +12,16 @@ class FileCorridorStore implements CorridorStore {
   FileCorridorStore({
     Future<Directory> Function()? directory,
     this.pollInterval = const Duration(milliseconds: 25),
-    this.heartbeat = const Duration(seconds: 1),
-    this.abandonedAfter = const Duration(seconds: 10),
+    this.heartbeat = const Duration(milliseconds: 500),
+    this.abandonedAfter = const Duration(seconds: 3),
   }) : _directory = directory ?? _defaultDirectory;
 
   final Future<Directory> Function() _directory;
   final Duration pollInterval;
 
   /// How often the holder of the lock shows that it is alive, and how long
-  /// others wait without a sign before they take the lock.
+  /// others wait without a sign before they take the lock. Swiping the app away
+  /// often stops it while it holds the lock, so the next event waits this long.
   final Duration heartbeat;
   final Duration abandonedAfter;
 

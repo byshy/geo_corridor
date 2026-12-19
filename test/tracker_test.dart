@@ -304,6 +304,74 @@ void main() {
       expect(trip.log, isNot(contains('offRoute')));
     });
 
+    group('a loop followed from next to its end', () {
+      // The end is 80 m from the start, on the next street.
+      final loop = [
+        at(80, 0),
+        at(1500, 0),
+        at(1500, 1500),
+        at(0, 1500),
+        at(0, 0),
+      ];
+
+      test('waits for the start, then ends at the end', () {
+        final trip = Trip(loop);
+        trip.fix(0, 20);
+        expect(trip.state.status, CorridorStatus.approaching);
+        for (var north = 300; north >= 0; north -= 10) {
+          trip.fix(0, north.toDouble());
+        }
+        expect(trip.log, isEmpty);
+        trip.driveClosed(loop);
+        expect(trip.events.first.distanceMeters, lessThan(500));
+        expect(trip.log.last, 'arrived');
+        expect(trip.log, isNot(contains('offRoute')));
+      });
+
+      test('from any place between the two, and however it is noticed', () {
+        for (var east = -20; east <= 120; east += 10) {
+          for (var north = -20; north <= 100; north += 20) {
+            for (final step in [10.0, 50.0, 150.0, 350.0]) {
+              for (final located in [true, false]) {
+                final trip = Trip(loop);
+                trip.fix(east.toDouble(), north.toDouble());
+                trip.driveClosed(
+                  [at(east.toDouble(), north.toDouble()), ...loop],
+                  step: step,
+                  located: located,
+                );
+                final reason = 'from $east, $north, $step m, $located';
+                expect(trip.log.last, 'arrived', reason: reason);
+                final took = trip.events.last.time.difference(epoch).inSeconds;
+                expect(took, greaterThan(trip.second * .85), reason: reason);
+              }
+            }
+          }
+        }
+      });
+
+      test('standing there does not end it', () {
+        for (var east = -20; east <= 120; east += 5) {
+          final trip = Trip(loop);
+          trip.fix(90, 0);
+          for (var i = 0; i < 20; i++) {
+            trip.fix(east.toDouble(), 10);
+          }
+          expect(trip.log, isNot(contains('arrived')), reason: 'at $east');
+        }
+      });
+
+      test('also when only a geofence tells', () {
+        final trip = Trip(loop);
+        final last = trip.tracker.route.length ~/ driving.fenceSpacingMeters;
+        trip.fence('$last', true);
+        trip.fence('end', true);
+        expect(trip.log, isEmpty);
+        trip.fence('0', true);
+        expect(trip.events.single.distanceMeters, lessThan(300));
+      });
+    });
+
     test('out and back along one road', () {
       final route = [at(0, 0), at(6000, 0), at(0, 0)];
       final trip = Trip(route);

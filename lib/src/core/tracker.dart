@@ -176,8 +176,13 @@ class CorridorTracker {
     final slack = settings.toleranceMeters + math.min(accuracy, 200);
 
     final match = wasOn
-        ? _matchNear(fix.point, state.distance, slack)
-        : _matchAnywhere(fix.point, state.distance, slack);
+        ? _matchNear(fix.point, state.distance, slack, to: _reachable(state))
+        : _matchAnywhere(
+            fix.point,
+            state.distance,
+            slack,
+            to: _reachable(state),
+          );
 
     if (match.offset <= settings.toleranceMeters) {
       return _onRoute(next, match, source, time, events, slack: slack);
@@ -229,6 +234,7 @@ class CorridorTracker {
 
     // All that is known is that the device is somewhere in this fence.
     final center = math.min(index * settings.fenceSpacingMeters, route.length);
+    if (center > _reachable(state)) return state;
     final along = math.max(
       math.max(0.0, center - settings.fenceRadiusMeters),
       math.min(
@@ -320,7 +326,11 @@ class CorridorTracker {
     events.add(
       _event(CorridorEventType.offRoute, next, source, time, match.offset),
     );
-    return _follow(next, point, _matchAnywhere(point, next.distance, slack));
+    return _follow(
+      next,
+      point,
+      _matchAnywhere(point, next.distance, slack, to: _reachable(next)),
+    );
   }
 
   /// The device is away from the route: put the fences where it would most
@@ -366,18 +376,43 @@ class CorridorTracker {
   /// Keeps a round trip from ending where it starts.
   bool _mayArrive(double distance) => _endIsApart || distance >= _nearEnd;
 
+  /// How far along the route the device can be by now. The end of a round trip
+  /// is next to its start: near the start that must not look like the end.
+  double _reachable(TrackerState state) {
+    if (_endIsApart) return route.length;
+    // Not following it yet, so about to start it.
+    if (state.status == CorridorStatus.approaching) return _nearEnd;
+    final zone = math.min(2 * settings.arrivalRadiusMeters, route.length / 4);
+    return state.distance < zone ? route.length - zone : route.length;
+  }
+
   // ---- Matching ---------------------------------------------------------
 
   /// For a device on the route: only looks near where it was, so that a route
   /// crossing itself does not make it jump.
-  RouteMatch _matchNear(GeoPoint point, double distance, double slack) {
+  RouteMatch _matchNear(
+    GeoPoint point,
+    double distance,
+    double slack, {
+    required double to,
+  }) {
     final reach = settings.maxActiveFences * settings.fenceSpacingMeters;
-    return _choose(point, distance, slack, distance - reach, distance + reach);
+    return _choose(
+      point,
+      distance,
+      slack,
+      distance - reach,
+      math.min(distance + reach, to),
+    );
   }
 
   /// For a device that left the route and can join it anywhere.
-  RouteMatch _matchAnywhere(GeoPoint point, double distance, double slack) =>
-      _choose(point, distance, slack, 0, route.length);
+  RouteMatch _matchAnywhere(
+    GeoPoint point,
+    double distance,
+    double slack, {
+    required double to,
+  }) => _choose(point, distance, slack, 0, to);
 
   RouteMatch _choose(
     GeoPoint point,
