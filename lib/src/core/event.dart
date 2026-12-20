@@ -1,8 +1,10 @@
 enum CorridorEventType {
   /// The device moved along the route. The first one means it joined the route.
+  /// Of several routes, also sent when it changes to another one: see
+  /// [CorridorEvent.previousRouteIndex].
   progress,
 
-  /// The device left the route.
+  /// The device left the route. Of several routes: it left all of them.
   offRoute,
 
   /// The device is on the route again.
@@ -30,6 +32,8 @@ class CorridorEvent {
     required this.distanceMeters,
     required this.routeLengthMeters,
     this.offsetMeters,
+    this.routeIndex = 0,
+    this.previousRouteIndex,
   });
 
   final CorridorEventType type;
@@ -45,8 +49,17 @@ class CorridorEvent {
 
   final double routeLengthMeters;
 
-  /// How far from the line the device is. Null without a usable location.
+  /// How far from the line the device is, with several routes from the nearest
+  /// one. Null without a usable location.
   final double? offsetMeters;
+
+  /// The route the device is on, or was last on: its place in the list given to
+  /// `start`. The distances are along this one.
+  final int routeIndex;
+
+  /// The route the device was on before, when this event says that it changed
+  /// to another one. Otherwise null.
+  final int? previousRouteIndex;
 
   double get remainingMeters => routeLengthMeters - distanceMeters;
 
@@ -60,6 +73,8 @@ class CorridorEvent {
     'distance': distanceMeters,
     'length': routeLengthMeters,
     'offset': offsetMeters,
+    'route': routeIndex,
+    if (previousRouteIndex != null) 'previous': previousRouteIndex,
   };
 
   factory CorridorEvent.fromJson(Map<String, Object?> json) => CorridorEvent(
@@ -72,10 +87,15 @@ class CorridorEvent {
     distanceMeters: (json['distance']! as num).toDouble(),
     routeLengthMeters: (json['length']! as num).toDouble(),
     offsetMeters: (json['offset'] as num?)?.toDouble(),
+    // Version 0.1.0 did not save it.
+    routeIndex: json['route'] as int? ?? 0,
+    previousRouteIndex: json['previous'] as int?,
   );
 
   @override
   String toString() =>
       'CorridorEvent(${type.name}, ${distanceMeters.round()} of '
-      '${routeLengthMeters.round()} m, ${source.name})';
+      '${routeLengthMeters.round()} m, ${source.name}'
+      ', route $routeIndex'
+      '${previousRouteIndex == null ? '' : ' after $previousRouteIndex'})';
 }

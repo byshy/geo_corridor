@@ -23,4 +23,15 @@ abstract final class FenceKey {
 
   static int? routeIndex(String key) => int.tryParse(key);
   static bool isAnchor(String key) => key.startsWith('a');
+
+  /// The key of fence [key] of the route at [route], when several are followed.
+  static String ofRoute(int route, String key) => '${route}_$key';
+
+  /// The reverse of [ofRoute]. A key without a route belongs to the only one.
+  static (int route, String key) split(String key) {
+    final at = key.indexOf('_');
+    return at < 0
+        ? (0, key)
+        : (int.parse(key.substring(0, at)), key.substring(at + 1));
+  }
 }

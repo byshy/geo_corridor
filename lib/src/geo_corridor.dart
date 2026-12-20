@@ -12,6 +12,7 @@ import 'core/engine.dart';
 import 'core/event.dart';
 import 'core/geo_point.dart';
 import 'core/log.dart';
+import 'core/route_group.dart';
 import 'core/route_line.dart';
 import 'core/settings.dart';
 import 'core/state.dart';
@@ -46,7 +47,7 @@ class CorridorService {
   final LocationUpdateMode locationUpdateMode;
 }
 
-/// Tracks whether the device follows a route, one route at a time.
+/// Tracks whether the device follows a route, or one of several.
 class GeoCorridor {
   GeoCorridor._();
 
@@ -93,8 +94,16 @@ class GeoCorridor {
     _port = null;
   }
 
-  /// Starts following [route], the points of a line in travel order. Replaces
-  /// the route that was followed before.
+  /// Starts following [routes]: one, or several of which the device may take
+  /// any. Each is the points of a line in travel order. Replaces what was
+  /// followed before.
+  ///
+  /// Several routes are one trip: the device is off the route when it has left
+  /// all of them, and it arrives at the end of the one it is on.
+  /// [CorridorEvent.routeIndex] tells which one that is, and
+  /// [CorridorEvent.previousRouteIndex] that it changed. Where routes share a
+  /// road the device stays on the one it was on, or else is on the first one in
+  /// [routes].
   ///
   /// The app must have permission to use the location "always" (and to show
   /// notifications on Android 13 and up).
@@ -104,23 +113,26 @@ class GeoCorridor {
   /// has started it already.
   ///
   /// With [currentLocation] the first geofences are placed where the device
-  /// is, which matters when it does not begin at the start of the route.
+  /// is, which matters when it does not begin at the start of a route.
   ///
-  /// Throws an [ArgumentError] for a route or settings that cannot work, and a
-  /// [CorridorException] when the OS does not cooperate.
+  /// Throws an [ArgumentError] for routes or settings that cannot work, also
+  /// when [CorridorSettings.maxActiveFences] is too low for the number of
+  /// routes (the default of 20 is enough for six), and a [CorridorException]
+  /// when the OS does not cooperate.
   Future<void> start({
-    required List<GeoPoint> route,
+    required List<List<GeoPoint>> routes,
     CorridorSettings settings = const CorridorSettings.driving(),
     CorridorService? service,
     LocationFix? currentLocation,
   }) async {
     settings.validate();
-    RouteLine(route); // Throws before anything has changed.
+    // Throws before anything has changed.
+    RouteGroup([for (final route in routes) RouteLine(route)], settings);
     if (service != null) await _startService(service);
     final List<CorridorEvent> events;
     try {
       events = await _engine.start(
-        route: route,
+        routes: routes,
         settings: settings,
         ownsService: service != null,
         fix: currentLocation,

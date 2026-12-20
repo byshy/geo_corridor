@@ -60,9 +60,11 @@ final corridor = GeoCorridor.instance;
 // Every time the app starts: continues the active route, if there is one.
 final progress = await corridor.resume(service: service);
 
-// Follow a route. Replaces the one before.
+// Follow a route, or several. Replaces what was followed before.
 await corridor.start(
-  route: const [GeoPoint(37.42, -122.08), GeoPoint(37.42, -122.01)],
+  routes: const [
+    [GeoPoint(37.42, -122.08), GeoPoint(37.42, -122.01)],
+  ],
   settings: const CorridorSettings.driving(),
   service: service,
 );
@@ -92,6 +94,32 @@ await corridor.stop();
 
 To notify someone once, whether the app is open or not, handle geofence events in `handleBackground`
 and only those with `event.source == CorridorEventSource.location` in the stream.
+
+## Several routes
+
+When the device may take any of a few routes, pass them all:
+
+```dart
+await corridor.start(routes: [highway, oldRoad, alongTheCoast], service: service);
+```
+
+They are one trip, with the same events as a single route:
+
+- `event.routeIndex` is the route the device is on, by its place in your list. `distanceMeters` and
+  the other distances are along that one.
+- When it takes another route you get a `progress` event with `previousRouteIndex` set. If it left all
+  of them in between, that is on `backOnRoute`, and if it arrives right away on `arrived`.
+- `offRoute` comes when it has left all of them.
+- `arrived` comes at the end of the route it is on, and ends the trip.
+
+Where routes share a road nobody can tell which one the device is on. It stays on the one it was on,
+and at the start on the first in your list, until it clearly leaves that one. So put the most likely
+route first, and let all of them run to the destination: one that stops halfway ends the trip there if
+the device is on it.
+
+The routes share the geofences in `maxActiveFences`. Those the device is not on keep 3 each. More
+routes means fewer geofences ahead, so a fast device is followed less closely while the app is closed.
+20 geofences are enough for 6 routes; on Android you can raise it to 100.
 
 ## How precise it is
 
@@ -165,6 +193,6 @@ locations, so do not collect them without telling your users.
 
 ## Good to know
 
-- One route at a time.
+- One trip at a time. It can have several routes.
 - `progress` is also sent when the device moves back along the route. Direction is not judged.
 - The route and the position on it are stored in the app's private files until `stop()`.

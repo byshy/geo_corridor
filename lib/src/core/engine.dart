@@ -6,10 +6,10 @@ import 'fence.dart';
 import 'geo_point.dart';
 import 'log.dart';
 import 'ports.dart';
+import 'route_group.dart';
 import 'route_line.dart';
 import 'settings.dart';
 import 'state.dart';
-import 'tracker.dart';
 
 /// Where the device is on the active route.
 class CorridorProgress {
@@ -20,9 +20,15 @@ class CorridorProgress {
     required this.activeFences,
     required this.isFullyMonitored,
     required this.detectionMeters,
+    required this.routeIndex,
   });
 
   final CorridorStatus status;
+
+  /// The route the device is on, or was last on: its place in the list given to
+  /// `start`. The distances are along this one. Null while there are several and
+  /// the device has not been on any yet; the distances are then of the first.
+  final int? routeIndex;
 
   /// How far along the route the device is, or was last on it.
   final double distanceMeters;
@@ -46,7 +52,8 @@ class CorridorProgress {
   @override
   String toString() =>
       'CorridorProgress(${status.name}, ${distanceMeters.round()} of '
-      '${routeLengthMeters.round()} m, $activeFences fences)';
+      '${routeLengthMeters.round()} m, $activeFences fences'
+      '${routeIndex == null ? '' : ', route $routeIndex'})';
 }
 
 class CorridorException implements Exception {
@@ -57,10 +64,12 @@ class CorridorException implements Exception {
   String toString() => 'CorridorException: $message';
 }
 
-/// The route being followed. Written once, when it starts.
+/// The route or routes being followed. Written once, when it starts.
 class _Session {
-  _Session(this.uid, this.slot, this.ownsService, this.settings, this.points)
-    : tracker = CorridorTracker(RouteLine(points), settings);
+  _Session(this.uid, this.slot, this.ownsService, this.settings, this.routes)
+    : group = RouteGroup([
+        for (final points in routes) RouteLine(points),
+      ], settings);
 
   /// Different for every start.
   final int uid;
@@ -70,8 +79,8 @@ class _Session {
   final int slot;
   final bool ownsService;
   final CorridorSettings settings;
-  final List<GeoPoint> points;
-  final CorridorTracker tracker;
+  final List<List<GeoPoint>> routes;
+  final RouteGroup group;
 
   static const slots = 8;
 
@@ -83,32 +92,40 @@ class _Session {
     'slot': slot,
     'ownsService': ownsService,
     'settings': settings.toJson(),
-    'route': [
-      for (final p in points) ...[p.latitude, p.longitude],
-    ],
+    'routes': [for (final points in routes) _flat(points)],
   });
 
+  static List<double> _flat(List<GeoPoint> points) => [
+    for (final p in points) ...[p.latitude, p.longitude],
+  ];
+
+  static List<GeoPoint> _points(Object? json) {
+    final flat = (json! as List).cast<num>();
+    return [
+      for (var i = 0; i < flat.length; i += 2)
+        GeoPoint(flat[i].toDouble(), flat[i + 1].toDouble()),
+    ];
+  }
+
   static _Session decode(Map<String, Object?> json) {
-    final flat = (json['route']! as List).cast<num>();
+    // Version 0.1.0 saved its only route as `route`.
+    final saved = json['routes'] as List? ?? [json['route']];
     return _Session(
       json['uid']! as int,
       json['slot']! as int,
       json['ownsService']! as bool,
       CorridorSettings.fromJson(json['settings']! as Map<String, Object?>),
-      [
-        for (var i = 0; i < flat.length; i += 2)
-          GeoPoint(flat[i].toDouble(), flat[i + 1].toDouble()),
-      ],
+      [for (final points in saved) _points(points)],
     );
   }
 }
 
 /// What changes with every event.
 class _Record {
-  _Record(this.uid, this.tracker);
+  _Record(this.uid, this.group);
 
   final int uid;
-  TrackerState tracker;
+  GroupState group;
 
   /// Keys of the fences that are, or may be, registered.
   Set<String> active = {};
@@ -129,7 +146,7 @@ class _Record {
 
   String encode() => jsonEncode({
     'uid': uid,
-    'tracker': tracker.toJson(),
+    'tracker': group.toJson(),
     'active': active.toList(),
     'settled': settled,
     'refusedAtMs': refusedAtMs,
@@ -144,7 +161,7 @@ class _Record {
   static _Record decode(Map<String, Object?> json) =>
       _Record(
           json['uid']! as int,
-          TrackerState.fromJson(json['tracker']! as Map<String, Object?>),
+          GroupState.fromJson(json['tracker']! as Map<String, Object?>),
         )
         ..active = (json['active']! as List).cast<String>().toSet()
         ..settled = json['settled']! as bool
@@ -169,7 +186,7 @@ class _Pending {
   final CorridorEvent event;
 }
 
-/// Connects the decisions of [CorridorTracker] to the OS and to storage. Safe
+/// Connects the decisions of [RouteGroup] to the OS and to storage. Safe
 /// to use from several isolates at once, each with its own instance.
 class CorridorEngine {
   CorridorEngine(this._store, this._monitor, {DateTime Function()? clock})
@@ -191,9 +208,9 @@ class CorridorEngine {
 
   // ---- Operations -------------------------------------------------------
 
-  /// Replaces the active route, if any.
+  /// Replaces the active routes, if any.
   Future<List<CorridorEvent>> start({
-    required List<GeoPoint> route,
+    required List<List<GeoPoint>> routes,
     required CorridorSettings settings,
     required bool ownsService,
     LocationFix? fix,
@@ -207,28 +224,27 @@ class CorridorEngine {
       ((previous?.$1.slot ?? -1) + 1) % _Session.slots,
       ownsService,
       settings,
-      route,
+      routes,
     );
     await _store.write(_routeFile, session.encode());
     _cached = session;
 
-    final record = _Record(session.uid, const TrackerState());
+    final record = _Record(session.uid, session.group.initial);
     var events = const <CorridorEvent>[];
     if (fix != null) {
-      final step = session.tracker.onFix(record.tracker, fix, _clock());
-      record.tracker = step.state;
+      final step = session.group.onFix(record.group, fix, _clock());
+      record.group = step.state;
       events = step.events;
     }
     corridorLog(
       () =>
-          'start: route of ${route.length} points, '
-          '${session.tracker.route.length.round()} m, slot ${session.slot}, '
+          'start: ${session.group.describe()}, slot ${session.slot}, '
           'ownsService=$ownsService, settings=${settings.toJson()}, '
           'from ${_fixText(fix)}${_stepText(record, events)}',
     );
     await _apply(session, record, probe: fix == null);
     if (record.active.isEmpty &&
-        record.tracker.status != CorridorStatus.arrived) {
+        record.group.status != CorridorStatus.arrived) {
       await _clear();
       throw const CorridorException(
         'The OS refused every geofence. Check that location permission is '
@@ -247,10 +263,10 @@ class CorridorEngine {
     final (session, record) = loaded;
     corridorLog(
       () =>
-          'resume: ${record.tracker.status.name}, registered before: '
+          'resume: ${record.group.status.name}, registered before: '
           '${_keys(record.active)}, settled=${record.settled}',
     );
-    if (record.tracker.status == CorridorStatus.arrived) {
+    if (record.group.status == CorridorStatus.arrived) {
       // Killed right when it arrived: finish cleaning up.
       if (record.active.isNotEmpty) await _apply(session, record);
     } else {
@@ -258,7 +274,7 @@ class CorridorEngine {
       record
         ..settled = false
         ..refusedAtMs = null
-        ..tracker = record.tracker.copyWith(inside: const {});
+        ..group = record.group.withoutInside();
       await _apply(session, record, probe: true);
     }
     return _progress(session, record);
@@ -273,8 +289,8 @@ class CorridorEngine {
     final loaded = await _load();
     if (loaded == null) return;
     final (session, record) = loaded;
-    corridorLog(() => 'stop: was ${record.tracker.status.name}');
-    final wasRunning = record.tracker.status != CorridorStatus.arrived;
+    corridorLog(() => 'stop: was ${record.group.status.name}');
+    final wasRunning = record.group.status != CorridorStatus.arrived;
     await _removeFences(session, record);
     await _clear();
     if (session.ownsService && wasRunning) await _monitor.stopService();
@@ -285,14 +301,14 @@ class CorridorEngine {
         final loaded = await _load();
         if (loaded == null) return const [];
         final (session, record) = loaded;
-        if (record.tracker.status == CorridorStatus.arrived) return const [];
-        final step = session.tracker.onFix(record.tracker, fix, _clock());
-        if (identical(step.state, record.tracker)) {
+        if (record.group.status == CorridorStatus.arrived) return const [];
+        final step = session.group.onFix(record.group, fix, _clock());
+        if (identical(step.state, record.group)) {
           corridorLog(() => 'location ignored: ${_fixText(fix)}');
           return const [];
         }
         record
-          ..tracker = step.state
+          ..group = step.state
           ..appFixMs = fix.timestamp.millisecondsSinceEpoch;
         corridorLog(
           () => 'location: ${_fixText(fix)}${_stepText(record, step.events)}',
@@ -328,14 +344,14 @@ class CorridorEngine {
       return const [];
     }
 
-    final step = session.tracker.onFence(
-      record.tracker,
+    final step = session.group.onFence(
+      record.group,
       key,
       entered: entered,
       fix: fix,
       now: _clock(),
     );
-    record.tracker = step.state;
+    record.group = step.state;
     corridorLog(() => 'fence: ${what()}${_stepText(record, step.events)}');
     for (final event in step.events) {
       record.pending.add(_Pending(record.nextPendingId++, 0, event));
@@ -361,7 +377,7 @@ class CorridorEngine {
         if (record == null) return null;
         final next = record.pending.where((p) => p.id > after).firstOrNull;
         // After arriving no event will follow to try the failed ones again.
-        return next == null && record.tracker.status == CorridorStatus.arrived
+        return next == null && record.group.status == CorridorStatus.arrived
             ? record.pending.firstOrNull
             : next;
       });
@@ -408,7 +424,7 @@ class CorridorEngine {
     _Record record, {
     bool probe = false,
   }) async {
-    final wanted = session.tracker.fences(record.tracker);
+    final wanted = session.group.fences(record.group);
     final wantedKeys = {for (final fence in wanted) fence.key};
     final nowMs = _clock().millisecondsSinceEpoch;
     final refusedAt = record.refusedAtMs;
@@ -448,11 +464,16 @@ class CorridorEngine {
           probes: {
             // A fast device can be out of its anchor before the OS first
             // looks. Unreported, the window would never follow it.
-            ...missing.map((f) => f.key).where(FenceKey.isAnchor),
+            ...missing
+                .map((f) => f.key)
+                .where((key) => FenceKey.isAnchor(FenceKey.split(key).$2)),
             if (probe)
               ...missing
                   .map((f) => f.key)
-                  .where((key) => FenceKey.routeIndex(key) != null)
+                  .where(
+                    (key) =>
+                        FenceKey.routeIndex(FenceKey.split(key).$2) != null,
+                  )
                   .take(1),
           },
           again: again,
@@ -472,8 +493,7 @@ class CorridorEngine {
             'registered ${_keys(record.active)}',
       );
     }
-    if (record.tracker.status == CorridorStatus.arrived &&
-        session.ownsService) {
+    if (record.group.status == CorridorStatus.arrived && session.ownsService) {
       // Before the write: if the app is killed in between, resume does it again.
       await _monitor.stopService();
     }
@@ -500,9 +520,7 @@ class CorridorEngine {
   }
 
   static String _stepText(_Record record, List<CorridorEvent> events) {
-    final tracker = record.tracker;
-    return ' -> ${tracker.status.name} at ${tracker.distance.round()} m, '
-        'inside ${_keys(tracker.inside)}, off votes ${tracker.offVotes}, '
+    return ' -> ${record.group.describe()}, '
         'events ${_keys(events.map((e) => e.type.name))}';
   }
 
@@ -547,11 +565,12 @@ class CorridorEngine {
         appFix != null &&
         _clock().millisecondsSinceEpoch - appFix <
             const Duration(minutes: 1).inMilliseconds;
-    final wanted = session.tracker.fences(record.tracker);
+    final wanted = session.group.fences(record.group);
     return CorridorProgress(
-      status: record.tracker.status,
-      distanceMeters: record.tracker.distance,
-      routeLengthMeters: session.tracker.route.length,
+      status: record.group.status,
+      routeIndex: record.group.current,
+      distanceMeters: record.group.shown.distance,
+      routeLengthMeters: session.group.lengthOf(record.group),
       activeFences: record.active.length,
       isFullyMonitored: wanted.every((f) => record.active.contains(f.key)),
       detectionMeters: hasAppFix

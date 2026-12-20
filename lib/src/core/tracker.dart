@@ -52,11 +52,17 @@ class CorridorTracker {
 
   // ---- Inputs -----------------------------------------------------------
 
-  /// The app passed a fix.
-  TrackerStep onFix(TrackerState state, LocationFix fix, DateTime now) {
+  /// The app passed a fix. Without [mayArrive] the device is not at the end
+  /// of its trip, also when it is at the end of this route.
+  TrackerStep onFix(
+    TrackerState state,
+    LocationFix fix,
+    DateTime now, {
+    bool mayArrive = true,
+  }) {
     final last = state.lastFixMs;
     if (state.status == CorridorStatus.arrived ||
-        !_isUsable(state, fix, now) ||
+        !isUsable(state, fix, now) ||
         fix.timestamp.millisecondsSinceEpoch == last) {
       return (state: state, events: const []);
     }
@@ -67,9 +73,46 @@ class CorridorTracker {
       CorridorEventSource.location,
       events,
       leftLastFence: false,
+      mayArrive: mayArrive,
     );
     return (state: _prune(next), events: events);
   }
+
+  /// The OS reported [fix] with a fence of another route.
+  TrackerStep onFixOfOther(
+    TrackerState state,
+    LocationFix fix,
+    DateTime now, {
+    bool mayArrive = true,
+  }) {
+    // Several fences can report the same fix: that is one sign of being off.
+    if (state.status == CorridorStatus.arrived ||
+        !isUsable(state, fix, now) ||
+        fix.timestamp.millisecondsSinceEpoch == state.lastFixMs) {
+      return (state: state, events: const []);
+    }
+    final events = <CorridorEvent>[];
+    final accuracy = fix.accuracyMeters ?? _unknownAccuracy;
+    final next = _applyFix(
+      state,
+      fix,
+      CorridorEventSource.geofence,
+      events,
+      leftLastFence:
+          state.inside.isEmpty && accuracy <= settings.fenceRadiusMeters,
+      // It says where the other route is, so it has to be good to join this.
+      trustRoughFix: false,
+      mayArrive: mayArrive,
+    );
+    return (state: _prune(next), events: events);
+  }
+
+  /// Whether [fix] is too far from the route to be on it, its accuracy
+  /// considered.
+  bool isSurelyOff(LocationFix fix) =>
+      route.nearest(fix.point).offset -
+          math.max(0.0, fix.accuracyMeters ?? _unknownAccuracy) >
+      settings.toleranceMeters;
 
   /// The OS reported that the device entered or left the fence [key].
   TrackerStep onFence(
@@ -78,6 +121,7 @@ class CorridorTracker {
     required bool entered,
     LocationFix? fix,
     required DateTime now,
+    bool mayArrive = true,
   }) {
     if (state.status == CorridorStatus.arrived) {
       return (state: state, events: const []);
@@ -93,7 +137,7 @@ class CorridorTracker {
     }
     final leftLastFence = !isAnchor && !entered && next.inside.isEmpty;
 
-    if (fix != null && _isUsable(state, fix, now)) {
+    if (fix != null && isUsable(state, fix, now)) {
       next = _applyFix(
         next,
         fix,
@@ -101,6 +145,7 @@ class CorridorTracker {
         events,
         leftLastFence: leftLastFence,
         leftAnchor: isAnchor && !entered,
+        mayArrive: mayArrive,
       );
     } else if (!isAnchor && !_hasRecentFix(state, now)) {
       next = _applyFenceOnly(
@@ -115,7 +160,8 @@ class CorridorTracker {
 
     // Entering the last fence is an arrival also without a precise location:
     // with the app closed nothing else will come.
-    if (entered &&
+    if (mayArrive &&
+        entered &&
         key == FenceKey.arrival &&
         next.status != CorridorStatus.arrived &&
         _mayArrive(next.distance)) {
@@ -152,7 +198,7 @@ class CorridorTracker {
   }
 
   // Several fences can report the same fix, so an equal time is fine.
-  bool _isUsable(TrackerState state, LocationFix fix, DateTime now) {
+  bool isUsable(TrackerState state, LocationFix fix, DateTime now) {
     final last = _lastFix(state, now);
     return fix.point.isValid &&
         now.difference(fix.timestamp).abs() <= settings.maxFixAge &&
@@ -166,6 +212,8 @@ class CorridorTracker {
     List<CorridorEvent> events, {
     required bool leftLastFence,
     bool leftAnchor = false,
+    bool trustRoughFix = true,
+    bool mayArrive = true,
   }) {
     var next = state.copyWith(lastFixMs: fix.timestamp.millisecondsSinceEpoch);
     final time = fix.timestamp.toUtc();
@@ -185,7 +233,15 @@ class CorridorTracker {
           );
 
     if (match.offset <= settings.toleranceMeters) {
-      return _onRoute(next, match, source, time, events, slack: slack);
+      return _onRoute(
+        next,
+        match,
+        source,
+        time,
+        events,
+        slack: slack,
+        mayArrive: mayArrive,
+      );
     }
 
     final surelyOff = match.offset - accuracy > settings.toleranceMeters;
@@ -207,10 +263,19 @@ class CorridorTracker {
       return next;
     }
     // With the app closed there may be no better fix than this one.
-    if (source == CorridorEventSource.geofence &&
+    if (trustRoughFix &&
+        source == CorridorEventSource.geofence &&
         !surelyOff &&
         accuracy <= settings.fenceRadiusMeters) {
-      return _onRoute(next, match, source, time, events, slack: slack);
+      return _onRoute(
+        next,
+        match,
+        source,
+        time,
+        events,
+        slack: slack,
+        mayArrive: mayArrive,
+      );
     }
     return _follow(next, fix.point, match, moved: leftAnchor);
   }
@@ -253,6 +318,7 @@ class CorridorTracker {
     DateTime time,
     List<CorridorEvent> events, {
     double slack = 0,
+    bool mayArrive = true,
   }) {
     final offset = match.offset < 0 ? null : match.offset;
     final previous = state.status;
@@ -282,7 +348,8 @@ class CorridorTracker {
     }
 
     final toEnd = route.length - next.distance;
-    if (offset != null &&
+    if (mayArrive &&
+        offset != null &&
         toEnd <= settings.arrivalRadiusMeters &&
         _mayArrive(next.distance)) {
       return _arrive(next, source, time, events);
@@ -445,20 +512,41 @@ class CorridorTracker {
   /// The fences to monitor in [state], the most important first.
   List<Fence> fences(TrackerState state) {
     if (state.status == CorridorStatus.arrived) return const [];
+    final anchor = anchorOf(state);
+    return [
+      ?anchor,
+      ...routeFences(
+        state,
+        settings.maxActiveFences - (anchor == null ? 0 : 1),
+        behindOnRoute: settings.fencesBehind,
+        behindAway: settings.fencesBehind,
+      ),
+    ];
+  }
+
+  /// The fence around a device that is away from the route.
+  Fence? anchorOf(TrackerState state) {
+    final anchor = state.anchor;
+    return anchor == null
+        ? null
+        : Fence(
+            FenceKey.anchor(state.anchorGeneration),
+            anchor,
+            state.anchorRadius,
+          );
+  }
+
+  /// At most [limit] fences on the route, the most important first. On the
+  /// route [behindOnRoute] of them stay behind the device, away from it at
+  /// least [behindAway].
+  List<Fence> routeFences(
+    TrackerState state,
+    int limit, {
+    required int behindOnRoute,
+    required int behindAway,
+  }) {
     final result = <Fence>[];
     final spacing = settings.fenceSpacingMeters;
-
-    final anchor = state.anchor;
-    if (anchor != null) {
-      result.add(
-        Fence(
-          FenceKey.anchor(state.anchorGeneration),
-          anchor,
-          state.anchorRadius,
-        ),
-      );
-    }
-
     final center = (state.windowCenter / spacing).round().clamp(0, _lastIndex);
     if (math.max(center * spacing, state.windowCenter) >= _nearEnd) {
       result.add(
@@ -466,11 +554,11 @@ class CorridorTracker {
       );
     }
 
-    final slots = settings.maxActiveFences - result.length;
+    final slots = limit - result.length;
     // Away from the route it can be joined on either side of the center.
     final behind = state.status == CorridorStatus.onRoute
-        ? settings.fencesBehind
-        : math.max(settings.fencesBehind, slots ~/ 3);
+        ? behindOnRoute
+        : math.max(behindAway, slots ~/ 3);
     final first = math.max(0, center - behind);
     final last = math.min(_lastIndex, first + slots - 1);
     final indexes = [for (var i = first; i <= last; i++) i]

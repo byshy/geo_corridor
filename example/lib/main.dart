@@ -112,9 +112,11 @@ class _RoutePageState extends State<RoutePage> {
       }
       final here = _fix(await Geolocator.getCurrentPosition());
       await _corridor.start(
-        route: [
-          here.point,
-          GeoPoint(here.point.latitude + 0.045, here.point.longitude),
+        routes: [
+          [
+            here.point,
+            GeoPoint(here.point.latitude + 0.045, here.point.longitude),
+          ],
         ],
         settings: const CorridorSettings.walking(),
         service: service,

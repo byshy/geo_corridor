@@ -4,6 +4,9 @@
 // On its first launch it starts a route of 6 km to the east and passes
 // locations for as long as it lives. When launched again it only resumes, so
 // everything after the app was killed comes from geofences.
+//
+// Built with --dart-define=ROUTES=true it follows two routes: that one, and one
+// that turns north after 3 km and ends 2.5 km north of it.
 
 import 'dart:io';
 
@@ -11,6 +14,16 @@ import 'package:flutter/widgets.dart';
 import 'package:geo_corridor/geo_corridor.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:path_provider/path_provider.dart';
+
+const several = bool.fromEnvironment('ROUTES');
+
+const straight = [GeoPoint(37.42, -122.08), GeoPoint(37.42, -122.012055)];
+const north = [
+  GeoPoint(37.42, -122.08),
+  GeoPoint(37.42, -122.046028),
+  GeoPoint(37.442483, -122.046028),
+  GeoPoint(37.442483, -122.012055),
+];
 
 void report(String text) {
   // ignore: avoid_print
@@ -20,6 +33,7 @@ void report(String text) {
 String describe(CorridorEvent e) =>
     '${e.type.name} at=${e.distanceMeters.round()} '
     'off=${e.offsetMeters?.round()} source=${e.source.name} '
+    'route=${e.routeIndex} previous=${e.previousRouteIndex} '
     'late=${DateTime.now().difference(e.time).inSeconds}';
 
 @pragma('vm:entry-point')
@@ -58,14 +72,15 @@ Future<void> main() async {
   }
 
   try {
-    await corridor.start(
-      route: const [GeoPoint(37.42, -122.08), GeoPoint(37.42, -122.012055)],
+    final settings = const CorridorSettings.driving().copyWith(
       // Few fences, so that the window has to move a lot.
-      settings: const CorridorSettings.driving().copyWith(
-        maxActiveFences: 6,
-        // Android may look every 20 seconds only: 800 m at the speed of the test.
-        progressIntervalMeters: 700,
-      ),
+      maxActiveFences: several ? 8 : 6,
+      // Android may look every 20 seconds only: 800 m at the speed of the test.
+      progressIntervalMeters: 700,
+    );
+    await corridor.start(
+      routes: const [straight, if (several) north],
+      settings: settings,
       service: service,
     );
     marker

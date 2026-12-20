@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geo_corridor/src/core/engine.dart';
 import 'package:geo_corridor/src/core/event.dart';
@@ -107,7 +109,7 @@ void main() {
   });
 
   Future<void> start([CorridorEngine? on]) => (on ?? engine()).start(
-    route: route,
+    routes: [route],
     settings: const CorridorSettings.driving(),
     ownsService: true,
   );
@@ -282,7 +284,9 @@ void main() {
         second = 0;
         final on = engine();
         await on.start(
-          route: [at(0, 0), at(6000, 0)],
+          routes: [
+            [at(0, 0), at(6000, 0)],
+          ],
           settings: const CorridorSettings.driving().copyWith(
             maxActiveFences: 6,
           ),
@@ -403,6 +407,153 @@ void main() {
     expect(await engine().current(), isNotNull);
   });
 
+  group('several routes', () {
+    Future<void> startSeveral() => engine().start(
+      routes: [
+        [at(0, 0), at(6000, 0)],
+        [at(0, 0), at(3000, 0), at(3000, 2500), at(6000, 2500)],
+      ],
+      settings: const CorridorSettings.driving(),
+      ownsService: true,
+    );
+
+    test('are followed by a new engine for every event', () async {
+      await startSeveral();
+      expect(monitor.fences, hasLength(20));
+      expect((await engine().current())!.routeIndex, isNull);
+      await fix(engine(), 0);
+      expect((await engine().current())!.routeIndex, 0);
+      await fix(engine(), 3000);
+      final events = [
+        for (var y = 400.0; y <= 1600; y += 400)
+          ...await fix(engine(), 3000, y),
+      ];
+      final change = events.singleWhere((e) => e.previousRouteIndex != null);
+      expect((change.previousRouteIndex, change.routeIndex), (0, 1));
+      final progress = await engine().resume();
+      expect(progress!.routeIndex, 1);
+      expect(progress.distanceMeters, closeTo(4600, 5));
+      expect(progress.routeLengthMeters, closeTo(8500, 5));
+      expect(monitor.mostAtOnce, 20);
+      await fix(engine(), 6000, 2500);
+      expect((await engine().current())!.status, CorridorStatus.arrived);
+      expect(monitor.fences, isEmpty);
+      expect(monitor.stops, 1);
+    });
+
+    test('leaving one while on another keeps the service', () async {
+      await startSeveral();
+      await fix(engine(), 0);
+      for (var y = 400.0; y <= 1600; y += 400) {
+        await fix(engine(), 3000, y);
+      }
+      expect(monitor.stops, 0);
+      await engine().stop();
+      expect(monitor.stops, 1);
+      expect(monitor.fences, isEmpty);
+      expect(store.files, isEmpty);
+    });
+
+    test('are replaced by a single one, and the other way round', () async {
+      await startSeveral();
+      second++;
+      await start();
+      expect(monitor.fences, hasLength(20));
+      expect(monitor.fences.keys.every((id) => id.contains('/1/')), isTrue);
+      second++;
+      await startSeveral();
+      expect(monitor.fences, hasLength(20));
+      expect(monitor.fences.keys.every((id) => id.contains('/2/')), isTrue);
+    });
+
+    test('being killed at any moment loses no fence', () async {
+      for (var writes = 0; writes < 4; writes++) {
+        store = MemoryStore();
+        monitor = FakeMonitor();
+        second = 0;
+        await startSeveral();
+        await fix(engine(), 0);
+        store.killAfterWrites = writes;
+        try {
+          await fix(engine(), 2000);
+        } on _Killed {
+          // Started again for the next event.
+        }
+        store.killAfterWrites = null;
+        await fix(engine(), 2020);
+        final progress = await engine().current();
+        expect(progress!.activeFences, monitor.fences.length);
+        expect(monitor.fences.length, inInclusiveRange(15, 20));
+      }
+    });
+  });
+
+  test('one route is told by its place as well', () async {
+    await start();
+    expect((await engine().current())!.routeIndex, 0);
+    expect((await fix(engine(), 0)).single.routeIndex, 0);
+  });
+
+  test('a trip saved by version 0.1.0 goes on', () async {
+    final flat = [
+      for (final p in route) ...[p.latitude, p.longitude],
+    ];
+    store.files['route.json'] = jsonEncode({
+      'version': 1,
+      'uid': 7,
+      'slot': 3,
+      'ownsService': true,
+      'settings': const CorridorSettings.driving().toJson(),
+      'route': flat,
+    });
+    store.files['state.json'] = jsonEncode({
+      'uid': 7,
+      'tracker': {
+        'status': 'onRoute',
+        'distance': 2000.0,
+        'center': 2000.0,
+        'inside': ['5'],
+        'offVotes': 0,
+        'lastFixMs': null,
+        'lastProgress': 2000.0,
+        'anchor': null,
+        'anchorRadius': 0.0,
+        'anchorGeneration': 0,
+      },
+      'active': ['3', '4', '5', '6'],
+      'settled': true,
+      'refusedAtMs': null,
+      'appFixMs': null,
+      'pending': [
+        {
+          'id': 0,
+          'attempts': 0,
+          'event': {
+            'type': 'progress',
+            'source': 'geofence',
+            'time': 0,
+            'distance': 2000.0,
+            'length': 20000.0,
+            'offset': null,
+          },
+        },
+      ],
+      'nextPendingId': 1,
+    });
+    final progress = await engine().current();
+    expect(progress!.status, CorridorStatus.onRoute);
+    expect(progress.distanceMeters, 2000);
+    expect(progress.routeIndex, 0);
+    await fence(engine(), 'geo_corridor/3/6', true, 2300);
+    expect((await engine().current())!.distanceMeters, closeTo(2300, 5));
+    final delivered = <CorridorEvent>[];
+    await engine().deliverPending((e) async {
+      delivered.add(e);
+      return true;
+    });
+    expect(delivered.single.routeIndex, 0);
+  });
+
   test('tells how precise it is now', () async {
     await start();
     expect((await engine().current())!.detectionMeters, 250);
@@ -447,7 +598,7 @@ void main() {
 
     test('a route that ends where the device is stops the service', () async {
       await engine().start(
-        route: route,
+        routes: [route],
         settings: const CorridorSettings.driving(),
         ownsService: true,
         fix: fixAt(20000, 0),

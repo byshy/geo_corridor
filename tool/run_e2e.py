@@ -12,6 +12,9 @@ apps, `stopped` does what Force stop in the settings does and opens the app
 again, and `rebooted` restarts the device. All of the platform run by default,
 about 5 minutes each. With `--no-build` the app of the last run is used.
 
+With `--routes` the app follows two routes that share the first 3 km. The drive
+takes the second one, leaves it, and ends on the first one.
+
 An emulator does not move, so Google Maps is opened to make Android look at the
 location after the app was killed.
 """
@@ -31,7 +34,12 @@ IOS_ID = 'com.f2fk.geoCorridorExample'
 MAPS = 'com.google.android.apps.maps'
 SPEED = 40  # m/s
 # Meters east and north of the start of the route. 3 km along it, away and back, and to the end.
-PATH = [(0, 0), (3000, 0), (3000, 1500), (4000, 1500), (4000, 0), (6000, 0)]
+ROUTES = '--routes' in sys.argv
+AWAY = 2500 if ROUTES else 1500
+PATH = [(0, 0), (3000, 0), (3000, AWAY), (4000, AWAY), (4000, 0), (6000, 0)]
+LENGTH = sum(math.dist(a, b) for a, b in zip(PATH, PATH[1:]))
+MAX_FENCES = 8 if ROUTES else 6
+DEFINES = ['--dart-define=ROUTES=true'] if ROUTES else []
 
 
 def run(*args, check=True):
@@ -75,7 +83,8 @@ class Android(Device):
         return run(ADB, '-s', self.serial, *args, check=check)
 
     def build(self):
-        subprocess.run(['flutter', 'build', 'apk', '--release', '-t', 'integration_test/drive.dart'],
+        subprocess.run(['flutter', 'build', 'apk', '--release', '-t', 'integration_test/drive.dart',
+                        *DEFINES],
                        cwd=EXAMPLE, check=True, stdout=subprocess.DEVNULL)
 
     def locate(self, lat, lng):
@@ -180,7 +189,7 @@ class IOS(Device):
 
     def build(self):
         subprocess.run(['flutter', 'build', 'ios', '--simulator', '--debug', '-t',
-                        'integration_test/drive.dart'], cwd=EXAMPLE, check=True,
+                        'integration_test/drive.dart', *DEFINES], cwd=EXAMPLE, check=True,
                        stdout=subprocess.DEVNULL)
 
     def locate(self, lat, lng):
@@ -269,7 +278,7 @@ class Run:
             time.sleep(5)
             fences = re.findall(r'CORRIDOR_LOG fence: (entered|left) \S+/(\w+),', device.log()[before:])
             self.check('reopened: reports the geofence the device is in, and no others',
-                       set(fences) == {('entered', '0')}, str(fences))
+                       set(fences) == {('entered', key) for key in (['0_0', '1_0'] if ROUTES else ['0'])}, str(fences))
         elif mode == 'swiped':
             self.check('swiped: the app is gone from the recent ones', device.swipe())
         elif mode == 'stopped':
@@ -279,7 +288,7 @@ class Run:
         mark = len(device.log())
         device.started = time.time()
         kind = 'STREAM' if mode == 'open' else 'BACKGROUND'
-        arrived = self.wait(f'CORRIDOR_{kind} arrived ', 9000 / SPEED + 120)
+        arrived = self.wait(f'CORRIDOR_{kind} arrived ', LENGTH / SPEED + 120)
         # The stream reports what the app noticed itself, the background handler the rest.
         log = device.log()[mark if mode != 'open' else 0:]
         lines = re.findall(r'CORRIDOR_((?:BACKGROUND|STREAM|RESUMED|FAILED|NO_LOC).*)', log)
@@ -290,6 +299,13 @@ class Run:
         others = [name for name in names if name != 'progress']
         self.check(f'{mode}: leaves once, returns once, arrives once',
                    others == ['offRoute', 'backOnRoute', 'arrived'], str(others))
+        if ROUTES:
+            told = [(name, route, previous) for name, route, previous in re.findall(
+                kind + r' (\w+) at=.* route=(\w+) previous=(\w+)', log)
+                if name != 'progress' or previous != 'null']
+            self.check(f'{mode}: tells which route it is on', told == [
+                ('progress', '1', '0'), ('offRoute', '1', 'null'),
+                ('backOnRoute', '0', '1'), ('arrived', '0', 'null')], str(told))
         if arrived and others == ['offRoute', 'backOnRoute', 'arrived']:
             off, back = (events[names.index(n)] for n in ['offRoute', 'backOnRoute'])
             limit = 250 if mode == 'open' else 900
@@ -305,13 +321,13 @@ class Run:
             self.check(f'{mode}: everything came from geofences',
                        all(source == 'geofence' for *_, source in events))
         counts = [int(n) for n in re.findall(r'fences=(\d+)', log)]
-        self.check(f'{mode}: never more than 6 geofences', all(n <= 6 for n in counts), str(counts))
+        self.check(f'{mode}: never more than {MAX_FENCES} geofences', all(n <= MAX_FENCES for n in counts), str(counts))
 
 
 def main():
     platform, name, modes = sys.argv[1], sys.argv[2], sys.argv[3:]
     build = '--no-build' not in modes
-    modes = [m for m in modes if m != '--no-build'] or (
+    modes = [m for m in modes if m not in ('--no-build', '--routes')] or (
         ['open', 'killed', 'reopened', 'swiped', 'stopped', 'rebooted'] if platform == 'android'
         else ['open', 'killed', 'reopened'])
     device = Android(name) if platform == 'android' else IOS(name)

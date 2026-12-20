@@ -2,7 +2,7 @@ name: geo_corridor
 description: >-
   Tracks whether someone follows a route, also while the app is closed, by
   moving a small window of OS geofences along it.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/byshy/geo_corridor
 
 environment:
@@ -16,7 +16,7 @@ platforms:
 dependencies:
   flutter:
     sdk: flutter
-  geofence_foreground_service: ^1.7.0
+  geofence_foreground_service: ^1.7.1
   path_provider: ^2.1.5
   # 2.6.0 is the first version that works in the iOS background handler without
   # the app registering its plugins for background engines.
