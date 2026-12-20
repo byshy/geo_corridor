@@ -1,0 +1,18 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "geo_corridor",
+  "description": "Flutter package that tells whether a device follows a planned route, also while the app is closed. Reports progress, off-route, back on route and arrival on Android and iOS, with a moving window of OS geofences.",
+  "excludeFolders": ["tool"],
+  "excludeFiles": ["CHANGELOG.md", "CLAUDE.md"],
+  "rules": [
+    "Import package:geo_corridor/geo_corridor.dart, which exports the whole public API.",
+    "callbackDispatcher must be a top-level or static function annotated with @pragma('vm:entry-point') that calls GeoCorridor.handleBackground. It runs in a separate isolate and cannot use the app's state.",
+    "Request location access \"always\", and notifications on Android 13 and newer, before calling start, and check that it was granted. On iOS start does not throw when only \"while in use\" is granted, but then nothing is noticed while the app is closed.",
+    "Call resume with the same CorridorService every time the app starts. It continues the active route and returns null when there is none.",
+    "start takes a list of routes, each a list of GeoPoint(latitude, longitude) in travel order. For a single route pass routes: [points]. The package does not fetch routes.",
+    "start replaces the active route. It throws an ArgumentError for invalid routes or settings and a CorridorException when the OS does not cooperate.",
+    "The events stream only works while the app runs. Handle events from geofences in handleBackground, which also runs while the app is closed.",
+    "Without addLocation, leaving the route is noticed after hundreds of meters and up to a few minutes. Pass locations with addLocation while the app runs for more precision.",
+    "iOS allows 20 geofences for the whole app and Android 100. Lower maxActiveFences by the number of geofences the app adds itself."
+  ]
+}

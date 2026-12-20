@@ -1,15 +1,40 @@
 # geo_corridor
 
-Tells your app whether someone is following a route, **also while the app is closed**.
+Tells your Flutter app whether someone is following a planned route, **also while the app is closed**:
+when they make progress, go off-route, come back, and arrive. For Android and iOS.
 
 [![Watch the geo_corridor video](https://img.youtube.com/vi/CpeFAovJ66g/maxresdefault.jpg)](https://youtu.be/CpeFAovJ66g)
 
 You pass the route as a list of coordinates. The package keeps a small window of OS geofences around
 the device and moves it along the route, so a route of any length fits in the 20 geofences iOS allows.
-It tells you when the device makes progress, leaves the route, comes back, and arrives.
 
-It does not fetch routes, draw maps or ask for permissions. Geofences come from
+- **Works with the app open, in the background or closed**, and goes on after a restart of the phone
+- **Several routes at once**, for when the device [may take any of them](#several-routes)
+- **More precise while the app runs**, with locations from [any plugin you like](#how-precise-it-is)
+- **Presets** for driving, cycling and walking, with [every value adjustable](#settings)
+- **No manifest entries to add on Android**, and no `AppDelegate` changes on iOS
+
+Geofences come from
 [geofence_foreground_service](https://pub.dev/packages/geofence_foreground_service).
+
+## When to use this package
+
+It fits when your app knows the route and has to react to leaving it or arriving while it is not open:
+deliveries, school buses, shared trips, hikes, a child's way to school.
+
+Use something else when you need:
+
+- **Turn-by-turn directions.** A navigation package such as
+  [ferrostar_flutter](https://pub.dev/packages/ferrostar_flutter) gives them.
+- **A route or a map.** This package does not fetch routes or draw anything. Bring the route from your
+  routing service, and draw it with your map package.
+- **A recording of where someone went.**
+  [flutter_background_geolocation](https://pub.dev/packages/flutter_background_geolocation) does that.
+  Its release builds need a paid license.
+- **To know about a few places only**, not the way between them. Use
+  [geofence_foreground_service](https://pub.dev/packages/geofence_foreground_service) directly.
+- **To notice a wrong turn within meters while the app is closed.** With geofences only it takes
+  [hundreds of meters](#how-precise-it-is).
 
 ## Setup
 
@@ -30,12 +55,16 @@ It does not fetch routes, draw maps or ask for permissions. Geofences come from
 ```
 
 Your app must ask for location access **"always"**, and for notifications on Android 13 and up, before
-it starts a route. [permission_handler](https://pub.dev/packages/permission_handler) can do that.
+it starts a route. On iOS `start` and `resume` with a `service` also show the system's question for
+"always" if it can still be asked. [permission_handler](https://pub.dev/packages/permission_handler)
+can ask for all of them.
 
-## Use
+## Quick start
 
 ```dart
-// Top level. Runs for every geofence event, with the app open or closed.
+import 'package:geo_corridor/geo_corridor.dart';
+
+// Top level, because it runs in a background isolate, with the app open or closed.
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   GeoCorridor.handleBackground(
@@ -43,7 +72,7 @@ void callbackDispatcher() {
       if (event.type == CorridorEventType.offRoute) {
         // Show a notification, call your server...
       }
-      return true; // Dealt with. On false it is passed again, 3 times at most.
+      return true; // Dealt with. On false it is passed again, 3 times in all.
     },
   );
 }
@@ -55,33 +84,45 @@ const service = CorridorService(
   notificationText: 'You will hear when you leave it',
 );
 
-final corridor = GeoCorridor.instance;
+// Call this every time the app starts. Continues the active route, if there is one.
+Future<void> continueRoute() async {
+  final progress = await GeoCorridor.instance.resume(service: service);
+  print(progress ?? 'No active route');
+}
 
-// Every time the app starts: continues the active route, if there is one.
-final progress = await corridor.resume(service: service);
-
-// Follow a route, or several. Replaces what was followed before.
-await corridor.start(
+// Request the permissions first. Replaces the route that was followed before.
+Future<void> followRoute() => GeoCorridor.instance.start(
   routes: const [
-    [GeoPoint(37.42, -122.08), GeoPoint(37.42, -122.01)],
+    [GeoPoint(37.42, -122.08), GeoPoint(37.42, -122.01)], // Latitude, longitude.
   ],
   settings: const CorridorSettings.driving(),
   service: service,
 );
+```
 
-// While the app runs.
-corridor.events.listen((event) => print(event));
+`start` throws a `CorridorException` when the OS refuses every geofence, for example without any
+location permission. On iOS it does not throw when the app may only use the location "while in use",
+and then nothing is noticed while the app is closed. So check for "always" yourself.
 
-// Optional: pass locations from any plugin for more precision.
-corridor.addLocation(
+`stop` ends the trip before the device has arrived:
+
+```dart
+await GeoCorridor.instance.stop();
+```
+
+While the app runs you can listen to events, and pass locations for more precision. `position` is
+one of [geolocator](https://pub.dev/packages/geolocator) here, but any plugin will do:
+
+```dart
+GeoCorridor.instance.events.listen((event) => print(event));
+
+await GeoCorridor.instance.addLocation(
   LocationFix(
     point: GeoPoint(position.latitude, position.longitude),
     timestamp: position.timestamp,
     accuracyMeters: position.accuracy,
   ),
 );
-
-await corridor.stop();
 ```
 
 ### Which events go where
@@ -100,7 +141,7 @@ and only those with `event.source == CorridorEventSource.location` in the stream
 When the device may take any of a few routes, pass them all:
 
 ```dart
-await corridor.start(routes: [highway, oldRoad, alongTheCoast], service: service);
+await GeoCorridor.instance.start(routes: [highway, oldRoad, alongTheCoast], service: service);
 ```
 
 They are one trip, with the same events as a single route:
@@ -162,9 +203,23 @@ Start from a preset and change what you need with `copyWith`.
 | Swiped away, or killed by the system | Continues | Continues |
 | Phone restarted | Continues | Continues after the first unlock |
 | Force stop in the settings | Continues when the app is opened and calls `resume` | – |
-| App updated | Continues | Continues |
+| App updated | Continues, on some phones once the app is opened | Continues |
 
 Some Android brands stop background apps on their own, see [dontkillmyapp.com](https://dontkillmyapp.com).
+
+## Battery
+
+While a route is followed the service also asks for locations, on Android every 20 seconds. To use
+less battery, pass another `locationUpdateMode` to `CorridorService`:
+
+| | Android | iOS |
+|---|---|---|
+| `highAccuracy` (default) | High accuracy, every 20 s | Best accuracy |
+| `balanced` | Balanced, every 60 s | 100 m accuracy |
+| `off` | None | None |
+
+With `balanced` or `off` Android can notice geofences minutes later. A fast device can be past
+several of them by that time, so try it on a real phone with the speed you expect.
 
 ## Using geofence_foreground_service yourself as well
 

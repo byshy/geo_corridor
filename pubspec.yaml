@@ -1,9 +1,16 @@
 name: geo_corridor
 description: >-
-  Tracks whether someone follows a route, also while the app is closed, by
-  moving a small window of OS geofences along it.
+  Know when someone leaves a planned route (off-route), comes back or arrives,
+  even when the app is closed. Follows routes of any length with OS geofences.
 version: 0.2.1
 repository: https://github.com/byshy/geo_corridor
+license: Apache-2.0
+topics:
+  - geofencing
+  - geolocation
+  - location
+  - tracking
+  - background
 
 environment:
   sdk: ^3.12.0

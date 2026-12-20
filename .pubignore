@@ -34,3 +34,4 @@ migrate_working_dir/
 # Repo tooling, not part of the package.
 CLAUDE.md
 /tool/
+context7.json

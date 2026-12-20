@@ -5,6 +5,9 @@
 - `offRoute` is no longer missed when the last geofence is left without a usable location, shortly
   after a location that was already off the route.
 - Uses `geofence_foreground_service` 1.8.0.
+- The README has a complete quick start, and explains when to use the package, what it costs in
+  battery, and that some phones continue only once the app is opened after an update.
+- New package description and topics on pub.dev.
 
 ## 0.2.0
 
