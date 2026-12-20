@@ -69,6 +69,29 @@ class Trip {
     _take(group.onFix(state, fix, now));
   }
 
+  /// The OS reports one fence, with a location [age] seconds old or none.
+  void fence(
+    String key, {
+    required bool entered,
+    GeoPoint? point,
+    int age = 0,
+    double accuracy = 20,
+  }) => _take(
+    group.onFence(
+      state,
+      key,
+      entered: entered,
+      fix: point == null
+          ? null
+          : LocationFix(
+              point: point,
+              timestamp: now.subtract(Duration(seconds: age)),
+              accuracyMeters: accuracy,
+            ),
+      now: now,
+    ),
+  );
+
   void driveOpen(
     List<GeoPoint> path, {
     double step = 30,
@@ -81,7 +104,8 @@ class Trip {
     }
   }
 
-  /// Only the OS reports, which looks every [step] meters.
+  /// Only the OS reports, which looks every [step] meters. The order of what
+  /// it reports at once is not fixed: [reversed] turns it around.
   void driveClosed(
     List<GeoPoint> path, {
     double step = 100,
@@ -89,6 +113,7 @@ class Trip {
     bool located = true,
     math.Random? noise,
     double accuracy = 20,
+    bool reversed = false,
   }) {
     final line = RouteLine(path);
     final os = FakeOs()..sync(group.fences(state));
@@ -99,7 +124,8 @@ class Trip {
       for (var round = 0; round < 6; round++) {
         final crossings = os.move(position);
         if (crossings.isEmpty) break;
-        for (final (key, entered) in crossings) {
+        for (final (key, entered)
+            in reversed ? crossings.reversed : crossings) {
           if (!os.fences.containsKey(key)) continue;
           _take(
             group.onFence(
@@ -246,6 +272,98 @@ void main() {
         }
       }
     }
+  });
+
+  group('leaving a shared road with the app closed', () {
+    // In the third fence of both routes, which is at the same place.
+    final away = at(1200, 700);
+    Trip onSharedRoad() {
+      final trip = Trip(routes)..driveClosed([at(0, 0), at(1200, 0)]);
+      expect(trip.state.routes.map((r) => r.inside), [
+        {'3'},
+        {'3'},
+      ]);
+      trip.events.clear();
+      trip.second += 30;
+      return trip;
+    }
+
+    for (final (first, second) in [('0', '1'), ('1', '0')]) {
+      group('route $first is reported first', () {
+        // How the location of the second exit compares to the first.
+        for (final (name, point, age) in [
+          ('the same location', away, 0),
+          ('no location', null, 0),
+          ('an older location', at(1200, 400), 5),
+          ('a location that is too old', at(1200, 0), 600),
+        ]) {
+          test('then the other with $name', () {
+            final trip = onSharedRoad()
+              ..fence('${first}_3', entered: false, point: away);
+            expect(trip.events, isEmpty);
+            expect(trip.state.status, CorridorStatus.onRoute);
+            expect(trip.state.current, 0);
+
+            trip.fence('${second}_3', entered: false, point: point, age: age);
+            expect(trip.log, ['offRoute straight']);
+            expect(trip.state.status, CorridorStatus.offRoute);
+            expect(
+              trip.group.fences(trip.state).where((f) => f.key.contains('a')),
+              hasLength(1),
+            );
+          });
+        }
+      });
+    }
+
+    test('a vague location in between is no reason to change', () {
+      final trip = onSharedRoad()
+        ..fence('0_3', entered: false, point: away)
+        ..fix(away, accuracy: 900);
+      expect(trip.events, isEmpty);
+      trip.fence('1_3', entered: false, point: away);
+      expect(trip.log, ['offRoute straight']);
+    });
+
+    test('the change is told once a location or a geofence confirms it', () {
+      for (final confirm in <void Function(Trip)>[
+        (trip) => trip.fix(at(1300, 0)),
+        (trip) => trip.fence('1_4', entered: true, point: at(1400, 0)),
+        (trip) => (trip..second += 90).fence('1_4', entered: true),
+      ]) {
+        // Route 0 does not get the confirmation, as if it were elsewhere.
+        final trip = Trip({
+          'straight': [at(0, 0), at(1200, 0), at(1200, -5000)],
+          'north': [at(0, 0), at(6000, 0)],
+        })..driveClosed([at(0, 0), at(1200, 0)]);
+        trip
+          ..events.clear()
+          ..second += 30
+          ..fence('0_3', entered: false, point: at(1500, 200));
+        expect(trip.events, isEmpty);
+        confirm(trip..second += 5);
+        expect(trip.log, ['progress north after straight']);
+        expect(trip.state.status, CorridorStatus.onRoute);
+      }
+    });
+
+    test('is told once, whatever the routes and however the OS looks', () {
+      for (final reversed in [false, true]) {
+        for (final step in [50.0, 100.0, 200.0, 400.0]) {
+          for (var x = 600.0; x < 2400; x += 70) {
+            final trip = Trip(routes)
+              ..driveClosed(
+                [at(0, 0), at(x, 0), at(x, -3000)],
+                step: step,
+                reversed: reversed,
+              );
+            expect(trip.log, [
+              'offRoute straight',
+            ], reason: 'at $x m, a look every $step m, reversed $reversed');
+          }
+        }
+      }
+    });
   });
 
   test('geofences without any location tell the route as well', () {

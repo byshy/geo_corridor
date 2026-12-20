@@ -24,8 +24,15 @@ class GroupState {
   /// The state of that route, or of the first one before there is any.
   TrackerState get shown => routes[current ?? 0];
 
-  CorridorStatus get status =>
-      current == null ? CorridorStatus.approaching : shown.status;
+  /// On the route also when the device left [current] and it is not clear yet
+  /// whether it is on one of the others or left them all.
+  CorridorStatus get status {
+    if (current == null) return CorridorStatus.approaching;
+    return shown.status == CorridorStatus.offRoute &&
+            routes.any((route) => route.status == CorridorStatus.onRoute)
+        ? CorridorStatus.onRoute
+        : shown.status;
+  }
 
   GroupState withoutInside() => GroupState([
     for (final route in routes) route.copyWith(inside: const {}),
@@ -211,11 +218,20 @@ class RouteGroup {
             for (final i in having(CorridorStatus.onRoute))
               if (!passed.contains(i)) i,
           ];
+    // Fences left together are reported one after another. So a route can still
+    // count as on only because its exit is yet to come: do not change to one
+    // that the last location was off.
+    final candidates = wasOn && arrived.isEmpty
+        ? [
+            for (final i in possible)
+              if (steps[i].state.offVotes == 0) i,
+          ]
+        : possible;
     // Staying on the same one as long as possible is what keeps routes that
     // share a road from taking turns.
-    final current = possible.isEmpty || possible.contains(before)
+    final current = candidates.isEmpty || possible.contains(before)
         ? before
-        : _nearest(possible, fix);
+        : _nearest(candidates, fix);
 
     final next = [for (final step in steps) step.state];
     final changed = current != before;

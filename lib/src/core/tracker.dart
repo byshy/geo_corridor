@@ -147,7 +147,9 @@ class CorridorTracker {
         leftAnchor: isAnchor && !entered,
         mayArrive: mayArrive,
       );
-    } else if (!isAnchor && !_hasRecentFix(state, now)) {
+    } else if (!isAnchor &&
+        // A recent fix that was off the route agrees with leaving it.
+        (!_hasRecentFix(state, now) || (leftLastFence && state.offVotes > 0))) {
       next = _applyFenceOnly(
         next,
         key,

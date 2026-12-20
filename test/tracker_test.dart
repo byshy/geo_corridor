@@ -458,6 +458,23 @@ void main() {
       expect(trip.state.status, CorridorStatus.onRoute);
     });
 
+    test('leaving the last fence counts when the last fix was off as well', () {
+      for (final north in [0.0, 200.0]) {
+        final trip = Trip(straight);
+        for (var x = 0.0; x <= 1200; x += 100) {
+          trip.fix(x, 0);
+        }
+        trip.fence('3', true);
+        trip.fix(1200, north);
+        expect(trip.state.status, CorridorStatus.onRoute);
+        trip.fence('3', false);
+        expect(
+          trip.state.status,
+          north == 0 ? CorridorStatus.onRoute : CorridorStatus.offRoute,
+        );
+      }
+    });
+
     test('nothing happens after arriving', () {
       final trip = Trip([at(0, 0), at(1000, 0)])
         ..fix(0, 0)

@@ -1,3 +1,11 @@
+## 0.2.1
+
+- Leaving a road that several routes share, with the app closed, no longer reports a change to another
+  route just before `offRoute`. `routeIndex` of that `offRoute` is now the route the device was on.
+- `offRoute` is no longer missed when the last geofence is left without a usable location, shortly
+  after a location that was already off the route.
+- Uses `geofence_foreground_service` 1.8.0.
+
 ## 0.2.0
 
 - **Breaking:** `start` takes a list of routes. Change `route: points` to `routes: [points]`.
