@@ -8,6 +8,7 @@
 - Uses `geofence_foreground_service` 1.10.0. On iOS the plugin now starts the service again itself when iOS
   starts the closed app, so the package no longer does. For a trip that was started with an earlier version,
   open the app once.
+- The package has a logo, shown as its thumbnail on pub.dev.
 
 ## 0.2.2
 

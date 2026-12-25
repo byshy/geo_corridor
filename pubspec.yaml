@@ -11,6 +11,11 @@ topics:
   - location
   - tracking
   - background
+screenshots:
+  # pub.dev uses the first one as the package's thumbnail. Rendered from assets/images/logo.svg:
+  # rsvg-convert -w 1024 -h 1024 assets/images/logo.svg -o assets/screenshots/logo.png
+  - description: The geo_corridor logo. A route inside a corridor, and a point where a device left it.
+    path: assets/screenshots/logo.png
 
 environment:
   sdk: ^3.12.0

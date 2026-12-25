@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t d">
+<title id="t">geo_corridor logo</title>
+<desc id="d">A white route from a teal start to a map pin, inside a dashed teal corridor. An orange dot outside it marks a device that left the route.</desc>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B1B33"/><stop offset="1" stop-color="#14507A"/></linearGradient></defs>
+<rect width="512" height="512" fill="url(#g)"/>
+<g transform="translate(0 30)">
+<path d="M140 434A178 178 0 0 0 318 256A54 54 0 0 1 372 202A62 62 0 0 0 372 78A178 178 0 0 0 194 256A54 54 0 0 1 140 310A62 62 0 0 0 140 434Z" fill="#2DD4BF" fill-opacity=".18"/>
+<path d="M140 434A178 178 0 0 0 318 256A54 54 0 0 1 372 202A62 62 0 0 0 372 78A178 178 0 0 0 194 256A54 54 0 0 1 140 310A62 62 0 0 0 140 434Z" fill="none" stroke="#2DD4BF" stroke-width="14" stroke-linecap="round" stroke-dasharray="52 41.2" stroke-dashoffset="-43"/>
+<g fill="#FB923C"><circle cx="284" cy="300" r="8"/><circle cx="308" cy="322" r="8"/><circle cx="336" cy="341" r="8"/></g>
+<path d="M140 372A116 116 0 0 0 256 256A116 116 0 0 1 372 140" fill="none" stroke="#F1F6FC" stroke-width="28" stroke-linecap="round"/>
+<circle cx="140" cy="372" r="36" fill="#2DD4BF" stroke="#0F2F50" stroke-width="12"/>
+<circle cx="400" cy="366" r="36" fill="#FB923C" stroke="#0F2F50" stroke-width="12"/>
+<path d="M372 176C334 124 316 100 316 70A56 56 0 0 1 428 70C428 100 410 124 372 176Z" fill="#F1F6FC" stroke="#0F2F50" stroke-width="12" paint-order="stroke"/>
+<circle cx="372" cy="70" r="22" fill="#0B1B33"/>
+</g>
+</svg>

@@ -32,6 +32,7 @@ migrate_working_dir/
 
 # Package-only exclusions. A .pubignore replaces .gitignore for pub, so the rules above are a copy.
 # The README loads these from raw.githubusercontent.com, so the package does not need them.
+# assets/screenshots stays in, because pubspec.yaml lists it.
 /assets/images/
 # Repo tooling, not part of the package.
 CLAUDE.md
