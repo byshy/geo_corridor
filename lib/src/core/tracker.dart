@@ -145,7 +145,8 @@ class CorridorTracker {
         events,
         leftLastFence: leftLastFence,
         leftAnchor: isAnchor && !entered,
-        trustRoughFix: entered && !isAnchor,
+        trustRoughFix:
+            entered && !isAnchor && _centerOf(key) <= _reachable(next),
         mayArrive: mayArrive,
       );
     } else if (!isAnchor &&
@@ -269,7 +270,8 @@ class CorridorTracker {
       return next;
     }
     // With the app closed there may be no better fix than this one. Together
-    // with entering a fence of the route it is enough.
+    // with entering a fence of the route it is enough, but not with one at the
+    // end of a loop that has yet to be started.
     if (trustRoughFix &&
         source == CorridorEventSource.geofence &&
         !surelyOff &&
@@ -285,6 +287,14 @@ class CorridorTracker {
       );
     }
     return _follow(next, fix.point, match, moved: leftAnchor);
+  }
+
+  /// Where on the route the center of fence [key] is.
+  double _centerOf(String key) {
+    final index = FenceKey.routeIndex(key);
+    return index == null
+        ? route.length
+        : math.min(index * settings.fenceSpacingMeters, route.length);
   }
 
   TrackerState _applyFenceOnly(
@@ -305,7 +315,7 @@ class CorridorTracker {
     if (!entered || index == null) return state;
 
     // All that is known is that the device is somewhere in this fence.
-    final center = math.min(index * settings.fenceSpacingMeters, route.length);
+    final center = _centerOf(key);
     if (center > _reachable(state)) return state;
     final along = math.max(
       math.max(0.0, center - settings.fenceRadiusMeters),

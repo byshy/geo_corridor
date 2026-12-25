@@ -477,10 +477,11 @@ dart run skills@ get geo_corridor --all
 Unit tests simulate drives, also with the app closed and with random detours. A
 [test app](example/integration_test/drive.dart) is driven along a route with a detour on Android 8.0,
 9 and 16 emulators and an iOS 26.5 simulator: with the app open, killed and reopened, and on Android also swiped
-away, force stopped and after a reboot. Real drives with one Samsung phone (Android 17) and one iPhone
-(iOS 18.1) in a city covered the app open, swiped away, and closed after a reboot. Highway speeds and other
-phone brands were not tested on the road yet. The start of a closed iOS app
-[without a scene](doc/behaviour.md#ios-in-the-background) was only simulated, on a simulator and on that iPhone.
+away, force stopped and after a reboot. The rough locations of one real drive were replayed on a Samsung
+phone. Real drives with one Samsung phone (Android 17) and one iPhone (iOS 18.1) in a city covered the app
+open, swiped away, and closed after a reboot. Highway speeds and other phone brands were not tested on the
+road yet. The start of a closed iOS app [without a scene](doc/behaviour.md#ios-in-the-background) was only
+simulated, on a simulator and on that iPhone.
 
 ## Upgrading
 

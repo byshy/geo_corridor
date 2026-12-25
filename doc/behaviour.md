@@ -38,7 +38,8 @@ event comes with a location, that is checked against the line too.
 
 **Joining the route** takes a location within `toleranceMeters` of the line. A rough one that only might be on it
 counts when the device enters a geofence of the route at the same time, because with the app closed nothing better
-may come. A location that several geofences report at once counts once.
+may come. On a loop that was not started yet, the geofences at its end do not count. A location that several
+geofences report at once counts once.
 
 Locations older than `maxFixAge` are ignored. A location that the app passed less than a minute ago counts more
 than a geofence without one.

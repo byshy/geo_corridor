@@ -2,7 +2,8 @@
 
 - A device that stands next to the route no longer counts as on it because of one rough location. This gave
   a `progress` and then an `offRoute` before the trip had begun, for example right after a restart of the
-  phone. Entering a geofence of the route still counts with a rough location.
+  phone. Entering a geofence of the route still counts with a rough location, unless it is at the end of a
+  loop that was not started yet.
 - A location that several geofences report at once counts once towards `offRoute`, not once for each.
 - Uses `geofence_foreground_service` 1.10.0. On iOS the plugin now starts the service again itself when iOS
   starts the closed app, so the package no longer does. For a trip that was started with an earlier version,

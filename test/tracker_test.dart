@@ -466,6 +466,27 @@ void main() {
       expect(trip.log, ['progress']);
     });
 
+    test('next to the end of a loop, is not joining its start', () {
+      // Its geofences there are entered, but the start is 95 m away.
+      final loop = [at(95, 0), at(500, 0), at(500, 500), at(0, 500), at(0, 0)];
+      final settings = driving.copyWith(
+        fenceRadiusMeters: 80,
+        fenceSpacingMeters: 120,
+      );
+      final last = RouteLine(loop).length ~/ settings.fenceSpacingMeters;
+      for (final key in ['${last - 1}', '$last', 'end']) {
+        final trip = Trip(loop, settings)
+          ..fence('$last', true, fixAt(0, 0, second: 1, accuracy: 4))
+          ..fence(key, true, fixAt(0, 0, second: 2, accuracy: 64))
+          ..fence('$last', true, fixAt(0, -5, second: 3, accuracy: 37))
+          ..fence('$last', false, fixAt(0, -5, second: 4, accuracy: 37))
+          ..fence('$last', true, fixAt(-5, -5, second: 5, accuracy: 37));
+        expect(trip.log, isEmpty, reason: key);
+        trip.fence('0', true, fixAt(30, 0, second: 6, accuracy: 64));
+        expect(trip.log, ['progress'], reason: key);
+      }
+    });
+
     test('one location reported by several geofences counts once', () {
       final trip = Trip([at(0, 0), at(5000, 0)])
         ..fix(0, 0)
