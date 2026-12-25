@@ -67,7 +67,7 @@ deliveries, school buses, shared trips, hikes, a child's way to school. Use some
 ### Requirements
 
 Flutter 3.44 or newer, and Android 8.0 (`minSdk` 26) or iOS 13 and up. If your Flutter version needs a newer iOS
-than that, its minimum applies.
+than that, its minimum applies. iOS 13 and 14 should work but were not tested.
 
 ## Quick start
 
@@ -479,7 +479,8 @@ Unit tests simulate drives, also with the app closed and with random detours. A
 9 and 16 emulators and an iOS 26.5 simulator: with the app open, killed and reopened, and on Android also swiped
 away, force stopped and after a reboot. Real drives with one Samsung phone (Android 17) and one iPhone
 (iOS 18.1) in a city covered the app open, swiped away, and closed after a reboot. Highway speeds and other
-phone brands were not tested on the road yet.
+phone brands were not tested on the road yet. The start of a closed iOS app
+[without a scene](doc/behaviour.md#ios-in-the-background) was only simulated, on a simulator and on that iPhone.
 
 ## Upgrading
 

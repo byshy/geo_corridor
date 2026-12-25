@@ -24,7 +24,8 @@ preset that is a circle of 250 m every 400 m, so neighbours overlap.
   others wait where it would most likely join again.
 
 If the OS refuses some, the package continues with the rest, says so with `isFullyMonitored: false`, and tries
-again with a later event.
+again with a later event. On iOS it does not notice that the user has not allowed the location yet, so ask for the
+permission before `start`.
 
 ## On or off the route
 
@@ -34,6 +35,10 @@ one that is 60 m off, ±20 m, still counts as on a route with a tolerance of 50 
 
 **With geofences only:** the device is off the route when it has left the last geofence it was in. When the
 event comes with a location, that is checked against the line too.
+
+**Joining the route** takes a location within `toleranceMeters` of the line. A rough one that only might be on it
+counts when the device enters a geofence of the route at the same time, because with the app closed nothing better
+may come. A location that several geofences report at once counts once.
 
 Locations older than `maxFixAge` are ignored. A location that the app passed less than a minute ago counts more
 than a geofence without one.
@@ -64,9 +69,6 @@ The route and the position on it are saved with every change, so any of these ca
 `resume` always registers all of them again and works out where the device is, so call it on every start of the
 app.
 
-Right after a restart the first locations of a phone can be off by more than 50 m. Then an `offRoute` can come
-that is followed by `backOnRoute` within a minute. We saw this once, on a Samsung phone.
-
 ## iOS in the background
 
 When iOS starts the closed app for a geofence, it suspends it again after about 10 seconds, unless the service
@@ -76,21 +78,23 @@ the next geofences are noticed much sooner. Who starts it again depends on how i
 | iOS starts the app | What starts the service again |
 |---|---|
 | Normally: `main` runs | Your call of `resume(service: ...)` |
-| Without a scene: `main` does not run, only `callbackDispatcher` does | The package, before it passes the event |
+| Without a scene: `main` does not run, only `callbackDispatcher` does | The plugin, before the event is passed |
 
 For the second case:
 
 - `setPluginRegistrantCallback` has to be in the [`AppDelegate`](../README.md#ios). Without it the event is lost.
-- The package finds your `callbackDispatcher` by its name and file. When an update of your app renames or moves
+- The plugin finds your `callbackDispatcher` by its name and file. When an update of your app renames or moves
   it, geofence events are lost until the app is opened and calls `resume`.
-- It does not happen when you start the service of the plugin yourself, without passing `service`.
 
 With `highAccuracy` iOS can also start a closed app after it moved about 500 meters.
 
 How much it matters: on a drive with version 0.2.1 and `geofence_foreground_service` 1.8.0, where iOS still
 suspended the app, the first event after swiping it away came after 10 of 13 km. On a shorter drive in a city
 with the changes of 1.9.0, the same phone reported every geofence. Highway speeds were not tested yet. The
-start without a scene was only simulated: iOS decides when it happens.
+start without a scene was only simulated, because iOS decides when it happens. With `main` skipped, an iPhone 11
+(iOS 18.1) suspended the app after about 20 seconds when nothing started the service again. When the plugin did, the
+app ran until the test ended after 96 seconds. On that phone iOS connected a scene in all 19 starts for a geofence that
+we caused, also after the app was swiped away.
 
 ## Android in the background
 

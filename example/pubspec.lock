@@ -121,7 +121,7 @@ packages:
       path: ".."
       relative: true
     source: path
-    version: "0.2.2"
+    version: "0.2.3"
   geoclue:
     dependency: transitive
     description:
@@ -134,10 +134,10 @@ packages:
     dependency: transitive
     description:
       name: geofence_foreground_service
-      sha256: cab71d19e6e79fce858d8e9cb1927e40e0420dfd44c4c818c01d8997b56b380e
+      sha256: "85ec547ab5d9a5821956014c464d820b2fd4d14788916912b03709b9e4d0f7c6"
       url: "https://pub.dev"
     source: hosted
-    version: "1.9.0"
+    version: "1.10.0"
   geolocator:
     dependency: "direct main"
     description:

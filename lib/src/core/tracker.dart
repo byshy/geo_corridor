@@ -145,6 +145,7 @@ class CorridorTracker {
         events,
         leftLastFence: leftLastFence,
         leftAnchor: isAnchor && !entered,
+        trustRoughFix: entered && !isAnchor,
         mayArrive: mayArrive,
       );
     } else if (!isAnchor &&
@@ -258,13 +259,17 @@ class CorridorTracker {
         }
         return _moveTo(next, match, slack, source, time, events);
       }
-      next = next.copyWith(offVotes: state.offVotes + 1);
+      // Several fences can report the same fix: that is one sign of being off.
+      if (next.lastFixMs != state.lastFixMs) {
+        next = next.copyWith(offVotes: state.offVotes + 1);
+      }
       if (leftLastFence || next.offVotes >= settings.offRouteConfirmations) {
         return _offRoute(next, fix.point, match, slack, source, time, events);
       }
       return next;
     }
-    // With the app closed there may be no better fix than this one.
+    // With the app closed there may be no better fix than this one. Together
+    // with entering a fence of the route it is enough.
     if (trustRoughFix &&
         source == CorridorEventSource.geofence &&
         !surelyOff &&

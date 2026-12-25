@@ -137,10 +137,6 @@ class _Record {
   /// Whether the OS took every fence, and when it last did not.
   int? refusedAtMs;
 
-  /// How the service was last started. Null when the app does that itself, and
-  /// in state saved by 0.2.1 or older.
-  SavedService? service;
-
   /// The last fix the app itself passed.
   int? appFixMs;
 
@@ -154,7 +150,6 @@ class _Record {
     'active': active.toList(),
     'settled': settled,
     'refusedAtMs': refusedAtMs,
-    'service': service?.toJson(),
     'appFixMs': appFixMs,
     'pending': [
       for (final p in pending)
@@ -171,9 +166,6 @@ class _Record {
         ..active = (json['active']! as List).cast<String>().toSet()
         ..settled = json['settled']! as bool
         ..refusedAtMs = json['refusedAtMs'] as int?
-        ..service = SavedService.fromJson(
-          json['service'] as Map<String, Object?>?,
-        )
         ..appFixMs = json['appFixMs'] as int?
         ..pending = [
           for (final p
@@ -221,7 +213,6 @@ class CorridorEngine {
     required List<List<GeoPoint>> routes,
     required CorridorSettings settings,
     required bool ownsService,
-    SavedService? service,
     LocationFix? fix,
   }) => _store.exclusive(() async {
     final previous = await _load();
@@ -238,8 +229,7 @@ class CorridorEngine {
     await _store.write(_routeFile, session.encode());
     _cached = session;
 
-    final record = _Record(session.uid, session.group.initial)
-      ..service = service;
+    final record = _Record(session.uid, session.group.initial);
     var events = const <CorridorEvent>[];
     if (fix != null) {
       final step = session.group.onFix(record.group, fix, _clock());
@@ -266,11 +256,8 @@ class CorridorEngine {
   });
 
   /// Registers every fence again, for when the OS may have lost them. Returns
-  /// null without an active route. [service] is how the app just started it, which
-  /// replaces the saved one.
-  Future<CorridorProgress?> resume({
-    SavedService? service,
-  }) => _store.exclusive(() async {
+  /// null without an active route.
+  Future<CorridorProgress?> resume() => _store.exclusive(() async {
     final loaded = await _load();
     if (loaded == null) return null;
     final (session, record) = loaded;
@@ -287,7 +274,6 @@ class CorridorEngine {
       record
         ..settled = false
         ..refusedAtMs = null
-        ..service = service ?? record.service
         ..group = record.group.withoutInside();
       await _apply(session, record, probe: true);
     }
@@ -347,7 +333,6 @@ class CorridorEngine {
       return const [];
     }
     final (session, record) = loaded;
-    await _ensureService(session, record);
     final prefix = session.idOf('');
     if (!id.startsWith(prefix)) {
       corridorLog(() => 'fence ignored, of an earlier route: ${what()}');
@@ -377,23 +362,6 @@ class CorridorEngine {
     await _apply(session, record);
     return step.events;
   });
-
-  /// Only for a service that the package may also stop. Under the lock, so it
-  /// cannot start again after [stop] or arriving.
-  Future<void> _ensureService(_Session session, _Record record) async {
-    final service = record.service;
-    if (service == null ||
-        !session.ownsService ||
-        record.group.status == CorridorStatus.arrived) {
-      return;
-    }
-    try {
-      await _monitor.ensureService(service);
-    } catch (error) {
-      // The event still counts without it.
-      corridorLog(() => 'the service could not be started again: $error');
-    }
-  }
 
   /// Passes events to [handler] one at a time. One that fails is tried again
   /// with the next event, up to three times in all.

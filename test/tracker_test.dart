@@ -439,6 +439,47 @@ void main() {
     });
   });
 
+  // From a drive with version 0.2.2, right after a restart of the phone: it
+  // stood 95 m from the route, not on it yet, with rough locations.
+  group('standing next to the route with rough locations', () {
+    Trip parked() => Trip(
+      [at(0, 0), at(2000, 0)],
+      driving.copyWith(fenceRadiusMeters: 80, fenceSpacingMeters: 120),
+    )..fence('a0', true, fixAt(0, 95, second: 1, accuracy: 4));
+
+    test('is not joining it, so not leaving it either', () {
+      final trip = parked()
+        ..fence('a1', true, fixAt(0, 93, second: 2, accuracy: 64));
+      final same = fixAt(0, 98, second: 3, accuracy: 37);
+      trip
+        ..fence('1', true, same)
+        ..fence('2', true, same)
+        ..fence('1', false, fixAt(0, 95, second: 5, accuracy: 43));
+      expect(trip.log, isEmpty);
+      trip.fence('0', true, fixAt(5, 35, second: 6, accuracy: 11));
+      expect(trip.log, ['progress']);
+    });
+
+    test('joins when a geofence of the route is entered', () {
+      final trip = parked()
+        ..fence('0', true, fixAt(0, 70, second: 2, accuracy: 64));
+      expect(trip.log, ['progress']);
+    });
+
+    test('one location reported by several geofences counts once', () {
+      final trip = Trip([at(0, 0), at(5000, 0)])
+        ..fix(0, 0)
+        ..fence('0', true, fixAt(10, 0, second: 2));
+      final same = fixAt(100, 200, second: 3);
+      trip
+        ..fence('1', true, same)
+        ..fence('2', true, same)
+        ..fence('3', true, same);
+      expect(trip.log, ['progress']);
+      expect(trip.state.offVotes, 1);
+    });
+  });
+
   group('mixing both', () {
     test('a fence does not overrule a newer fix', () {
       final trip = Trip(straight);

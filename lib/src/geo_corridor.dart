@@ -12,7 +12,6 @@ import 'core/engine.dart';
 import 'core/event.dart';
 import 'core/geo_point.dart';
 import 'core/log.dart';
-import 'core/ports.dart';
 import 'core/route_group.dart';
 import 'core/route_line.dart';
 import 'core/settings.dart';
@@ -138,14 +137,13 @@ class GeoCorridor {
     settings.validate();
     // Throws before anything has changed.
     RouteGroup([for (final route in routes) RouteLine(route)], settings);
-    final saved = service == null ? null : await _startService(service);
+    if (service != null) await _startService(service);
     final List<CorridorEvent> events;
     try {
       events = await _engine.start(
         routes: routes,
         settings: settings,
         ownsService: service != null,
-        service: saved,
         fix: currentLocation,
       );
     } catch (_) {
@@ -157,7 +155,7 @@ class GeoCorridor {
     events.forEach(_events.add);
   }
 
-  Future<SavedService?> _startService(CorridorService service) async {
+  Future<void> _startService(CorridorService service) async {
     final interval = service.androidLocationInterval;
     if (interval != null && interval < const Duration(seconds: 1)) {
       throw ArgumentError.value(
@@ -179,15 +177,6 @@ class GeoCorridor {
     if (!started) {
       throw const CorridorException('The geofence service did not start.');
     }
-    final handle = PluginUtilities.getCallbackHandle(
-      service.callbackDispatcher,
-    );
-    return handle == null
-        ? null
-        : SavedService(
-            callbackHandle: handle.toRawHandle(),
-            updateMode: service.locationUpdateMode.wireName,
-          );
   }
 
   /// Call this when the app starts. Continues the route that was followed, if
@@ -199,10 +188,10 @@ class GeoCorridor {
   Future<CorridorProgress?> resume({CorridorService? service}) async {
     final before = await _engine.current();
     if (before == null) return null;
-    final saved = service != null && before.status != CorridorStatus.arrived
-        ? await _startService(service)
-        : null;
-    return _engine.resume(service: saved);
+    if (service != null && before.status != CorridorStatus.arrived) {
+      await _startService(service);
+    }
+    return _engine.resume();
   }
 
   /// Where the device is on the route, or null when no route is active. After
