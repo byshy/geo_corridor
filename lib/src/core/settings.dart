@@ -68,7 +68,8 @@ class CorridorSettings {
   final int fencesBehind;
 
   /// How many fixes given by the app in a row must be off the route before it
-  /// is reported. Does not apply to leaving the last geofence.
+  /// is reported. Does not apply to leaving the last geofence, and with
+  /// geofences two are enough when the device is far off the route.
   final int offRouteConfirmations;
 
   /// Fixes older than this, or this far in the future, are ignored.

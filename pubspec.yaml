@@ -2,7 +2,7 @@ name: geo_corridor
 description: >-
   Know when someone leaves a planned route (off-route), comes back or arrives,
   even when the app is closed. Follows routes of any length with OS geofences.
-version: 0.2.3
+version: 0.2.4
 repository: https://github.com/byshy/geo_corridor
 license: Apache-2.0
 topics:

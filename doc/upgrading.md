@@ -2,6 +2,10 @@
 
 The [changelog](../CHANGELOG.md) has the full list of changes.
 
+## From 0.2.3
+
+No code changes are required. With the app closed, `offRoute` can come earlier than before.
+
 ## From 0.2.2
 
 No code changes are required. After the update, open the app once during a trip that was started before it: iOS

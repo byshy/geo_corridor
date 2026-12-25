@@ -439,6 +439,60 @@ void main() {
     });
   });
 
+  // From a drive with version 0.2.3 on an iPhone with the app closed: a detour
+  // of 260 m for 48 seconds. iOS reported leaving two older geofences, and never
+  // the last one.
+  group('far off the route, but not out of the last geofence', () {
+    Trip driven() =>
+        Trip([
+            at(0, 0),
+            at(5000, 0),
+          ], driving.copyWith(fenceRadiusMeters: 80, fenceSpacingMeters: 120))
+          ..fence('0', true, fixAt(0, 0, second: 1, accuracy: 6))
+          ..fence('5', true, fixAt(530, 0, second: 2, accuracy: 6))
+          ..fence('6', true, fixAt(660, 0, second: 3, accuracy: 6))
+          ..fence('7', true, fixAt(793, 0, second: 4, accuracy: 6));
+
+    test('two precise locations are enough', () {
+      final trip = driven()
+        ..fence('5', false, fixAt(850, 228, second: 5, accuracy: 6));
+      expect(trip.log, ['progress']);
+      trip.fence('6', false, fixAt(900, 260, second: 6, accuracy: 6));
+      expect(trip.log, ['progress', 'offRoute']);
+      expect(trip.events.last.offsetMeters, closeTo(260, 2));
+      trip.fence('8', true, fixAt(1000, 20, second: 7, accuracy: 6));
+      expect(trip.log, ['progress', 'offRoute', 'backOnRoute']);
+    });
+
+    test('one location is not, also when two geofences report it', () {
+      final same = fixAt(850, 260, second: 5, accuracy: 6);
+      final trip = driven()
+        ..fence('5', false, same)
+        ..fence('6', false, same)
+        ..fence('8', true, fixAt(960, 0, second: 7, accuracy: 6))
+        ..fence('8', false, fixAt(1100, 260, second: 8, accuracy: 6));
+      expect(trip.log, ['progress']);
+    });
+
+    test('nor are rough ones, or ones closer to the route', () {
+      for (final (north, accuracy) in [(228.0, 120.0), (125.0, 6.0)]) {
+        final trip = driven()
+          ..fence('5', false, fixAt(850, north, second: 5, accuracy: accuracy))
+          ..fence('6', false, fixAt(900, north, second: 6, accuracy: accuracy));
+        expect(trip.log, ['progress'], reason: '$north m, ±$accuracy m');
+      }
+    });
+
+    test('locations from the app still take three', () {
+      final trip = driven()
+        ..fix(850, 260, accuracy: 6)
+        ..fix(900, 260, accuracy: 6);
+      expect(trip.log, ['progress']);
+      trip.fix(950, 260, accuracy: 6);
+      expect(trip.log, ['progress', 'offRoute']);
+    });
+  });
+
   // From a drive with version 0.2.2, right after a restart of the phone: it
   // stood 95 m from the route, not on it yet, with rough locations.
   group('standing next to the route with rough locations', () {

@@ -1,3 +1,10 @@
+## 0.2.4
+
+- With the app closed, a detour far off the route is noticed sooner, and more often on iOS, which can report
+  leaving the last geofence late or never. Two locations in a row that geofences report are now enough when
+  both are off the route and the last is further from it than `toleranceMeters` and `fenceRadiusMeters`
+  together, its accuracy considered. This took three. Locations you pass still take `offRouteConfirmations`.
+
 ## 0.2.3
 
 - A device that stands next to the route no longer counts as on it because of one rough location. This gave

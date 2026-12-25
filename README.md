@@ -378,7 +378,7 @@ in a row take more than 400 m. Ask your location plugin for a shorter interval w
 
 **With geofences only,** count on hundreds of meters and up to a few minutes. The OS decides when to
 report a geofence, and phones do not detect small ones reliably. A detour that stays inside the
-geofences can go unnoticed. `detectionMeters` of `current()` is a rough guide: the tolerance
+geofences, or a short one on iOS, can go unnoticed. `detectionMeters` of `current()` is a rough guide: the tolerance
 while you pass locations, otherwise the radius of a geofence.
 
 ## Settings
@@ -398,7 +398,7 @@ final settings = const CorridorSettings.driving().copyWith(toleranceMeters: 80);
 | `progressIntervalMeters` | 1000 | 500 | 200 | Distance between two `progress` events |
 | `maxActiveFences` | 20 | 20 | 20 | Geofences registered at once. From `fencesBehind` + 3 to 100 |
 | `fencesBehind` | 2 | 2 | 2 | Kept behind the device, for when it turns around |
-| `offRouteConfirmations` | 3 | 3 | 3 | Locations in a row before `offRoute` |
+| `offRouteConfirmations` | 3 | 3 | 3 | Locations in a row before `offRoute`. Two are enough when geofences report them far off the route |
 | `maxFixAge` | 2 min | 2 min | 2 min | Older locations are ignored |
 
 `CorridorService` has the settings of the background service:

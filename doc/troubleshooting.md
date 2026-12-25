@@ -66,8 +66,9 @@ The iOS app **crashes** instead? The `location` background mode is missing in `I
 
 ## `offRoute` does not come
 
-- The detour stayed inside the geofences. With geofences only, one that stays within `fenceRadiusMeters` of the
-  line can go unnoticed.
+- The detour was too small or too short. With geofences only, one that stays within `fenceRadiusMeters` of the line
+  can go unnoticed. On iOS a larger one can too: it reports leaving a geofence only well outside it. On an iPhone,
+  the first report came about 230 m from the line, with a radius of 80 m.
 - The device is on another one of [several routes](../README.md#several-routes).
 
 ## A handler cannot use another plugin on iOS

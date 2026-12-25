@@ -50,6 +50,10 @@ class CorridorTracker {
   /// Accuracy assumed for a fix that does not say.
   static const _unknownAccuracy = 50.0;
 
+  /// Fixes in a row that are enough when geofences report them far off the
+  /// route. Not one: a phone can be wrong once, also when it claims precision.
+  static const _farOffConfirmations = 2;
+
   // ---- Inputs -----------------------------------------------------------
 
   /// The app passed a fix. Without [mayArrive] the device is not at the end
@@ -264,7 +268,16 @@ class CorridorTracker {
       if (next.lastFixMs != state.lastFixMs) {
         next = next.copyWith(offVotes: state.offVotes + 1);
       }
-      if (leftLastFence || next.offVotes >= settings.offRouteConfirmations) {
+      // With the app closed only a few fixes come during a detour, and iOS can
+      // report leaving the last fence too late or never.
+      final farOff =
+          source == CorridorEventSource.geofence &&
+          match.offset - accuracy >
+              settings.toleranceMeters + settings.fenceRadiusMeters;
+      final needed = farOff
+          ? math.min(_farOffConfirmations, settings.offRouteConfirmations)
+          : settings.offRouteConfirmations;
+      if (leftLastFence || next.offVotes >= needed) {
         return _offRoute(next, fix.point, match, slack, source, time, events);
       }
       return next;

@@ -34,7 +34,9 @@ further than `toleranceMeters` from the line. The accuracy of a location is give
 one that is 60 m off, ±20 m, still counts as on a route with a tolerance of 50 m.
 
 **With geofences only:** the device is off the route when it has left the last geofence it was in. When the
-event comes with a location, that is checked against the line too.
+event comes with a location, that is checked against the line too. Before it has left the last one, locations in a row
+that are off the route count as well: `offRouteConfirmations` of them, or two when the last is further from the line
+than `toleranceMeters` and `fenceRadiusMeters` together.
 
 **Joining the route** takes a location within `toleranceMeters` of the line. A rough one that only might be on it
 counts when the device enters a geofence of the route at the same time, because with the app closed nothing better
