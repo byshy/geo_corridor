@@ -75,7 +75,7 @@ Future<void> main() async {
     final settings = const CorridorSettings.driving().copyWith(
       // Few fences, so that the window has to move a lot.
       maxActiveFences: several ? 8 : 6,
-      // Android may look every 20 seconds only: 800 m at the speed of the test.
+      // Android can take about 20 seconds to look: 800 m at the speed of the test.
       progressIntervalMeters: 700,
     );
     await corridor.start(

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 395" width="800" height="395" role="img" aria-labelledby="t d">
+<title id="t">Several routes, one trip</title>
+<desc id="d">Two routes share a road, split, and end at the same place. At the split the device takes the second route, and a progress event has previousRouteIndex 0.</desc>
+<rect width="800" height="395" rx="20" fill="#0B1B33"/>
+<path d="M70 210H290" fill="none" stroke="#F1F6FC" stroke-opacity="0.9" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M290 210C370 210 360 95 450 95H560C650 95 640 210 720 210" fill="none" stroke="#2DD4BF" stroke-opacity="0.9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M290 210C370 210 360 325 450 325H560C650 325 640 210 720 210" fill="none" stroke="#A78BFA" stroke-opacity="0.9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="70.0" cy="210.0" r="9" fill="#F1F6FC" stroke="#0B1B33" stroke-width="3"/>
+<path d="M720 204c-15 -20 -22 -29 -22 -40a22 22 0 0 1 44 0c0 11 -7 20 -22 40z" fill="#F1F6FC"/><circle cx="720" cy="164" r="8" fill="#0B1B33"/>
+<circle cx="290.0" cy="210.0" r="8" fill="#F1F6FC" stroke="#0B1B33" stroke-width="3"/>
+<circle cx="372.0" cy="284.0" r="12" fill="#FB923C" stroke="#0B1B33" stroke-width="3"/>
+<text x="180" y="184" font-size="20" fill="#AFC3DB" text-anchor="middle" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">shared road</text>
+<text x="180" y="250" font-size="18" fill="#AFC3DB" text-anchor="middle" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">stays on the one it was on,</text>
+<text x="180" y="273" font-size="18" fill="#AFC3DB" text-anchor="middle" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">at first routes[0]</text>
+<text x="505" y="72" font-size="20" fill="#2DD4BF" text-anchor="middle" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">routes[0]</text>
+<text x="505" y="362" font-size="20" fill="#A78BFA" text-anchor="middle" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">routes[1]</text>
+<text x="342" y="322" font-size="20" fill="#FB923C" text-anchor="end" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">progress</text>
+<text x="342" y="348" font-size="18" fill="#AFC3DB" text-anchor="end" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">now on routes[1]</text>
+</svg>

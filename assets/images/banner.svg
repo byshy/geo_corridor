@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 340" width="1000" height="340" role="img" aria-labelledby="t d">
+<title id="t">geo_corridor</title>
+<desc id="d">Route tracking for Flutter. A chain of geofences covers a route, and a device that turns off it is reported as offRoute.</desc>
+<rect width="1000" height="340" rx="20" fill="#0B1B33"/>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B1B33"/><stop offset="1" stop-color="#14507A"/></linearGradient><clipPath id="c"><rect width="1000" height="340" rx="20"/></clipPath></defs>
+<g clip-path="url(#c)">
+<rect width="1000" height="340" fill="url(#g)"/>
+<path d="M540 -10L1010 210" stroke="#FFFFFF" stroke-opacity=".07" stroke-width="16" fill="none"/>
+<path d="M640 350L900 -10" stroke="#FFFFFF" stroke-opacity=".07" stroke-width="16" fill="none"/>
+<path d="M700 -10L1010 330" stroke="#FFFFFF" stroke-opacity=".07" stroke-width="9" fill="none"/>
+<path d="M520 230L1010 60" stroke="#FFFFFF" stroke-opacity=".07" stroke-width="9" fill="none"/>
+<path d="M860 350L1010 130" stroke="#FFFFFF" stroke-opacity=".07" stroke-width="6" fill="none"/>
+<circle cx="560.0" cy="285.0" r="43" fill="#2DD4BF" fill-opacity="0.13" stroke="#2DD4BF" stroke-width="2.5" stroke-dasharray="7 6"/>
+<circle cx="633.0" cy="259.8" r="43" fill="#2DD4BF" fill-opacity="0.13" stroke="#2DD4BF" stroke-width="2.5" stroke-dasharray="7 6"/>
+<circle cx="667.4" cy="207.5" r="43" fill="#2DD4BF" fill-opacity="0.13" stroke="#2DD4BF" stroke-width="2.5" stroke-dasharray="7 6"/>
+<circle cx="706.5" cy="159.3" r="43" fill="#2DD4BF" fill-opacity="0.13" stroke="#2DD4BF" stroke-width="2.5" stroke-dasharray="7 6"/>
+<circle cx="784.1" cy="151.4" r="43" fill="#2DD4BF" fill-opacity="0.13" stroke="#2DD4BF" stroke-width="2.5" stroke-dasharray="7 6"/>
+<circle cx="848.4" cy="127.8" r="43" fill="#2DD4BF" fill-opacity="0.13" stroke="#2DD4BF" stroke-width="2.5" stroke-dasharray="7 6"/>
+<circle cx="892.7" cy="84.9" r="43" fill="#2DD4BF" fill-opacity="0.13" stroke="#2DD4BF" stroke-width="2.5" stroke-dasharray="7 6"/>
+<path d="M560 285C690 290 640 130 770 150C870 165 850 70 960 62" fill="none" stroke="#F1F6FC" stroke-opacity="0.9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M770 150C800 200 830 235 905 262" fill="none" stroke="#FB923C" stroke-opacity="0.95" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 10"/>
+<circle cx="560.0" cy="285.0" r="8" fill="#F1F6FC" stroke="#0B1B33" stroke-width="3"/>
+<circle cx="770.0" cy="150.0" r="13" fill="#2DD4BF" stroke="#0B1B33" stroke-width="3"/>
+<circle cx="905.0" cy="262.0" r="12" fill="#FB923C" stroke="#0B1B33" stroke-width="3"/>
+<path d="M960 62c-15 -20 -22 -29 -22 -40a22 22 0 0 1 44 0c0 11 -7 20 -22 40z" fill="#F1F6FC"/><circle cx="960" cy="22" r="8" fill="#0B1B33"/>
+<text x="905" y="300" font-size="21" fill="#FB923C" text-anchor="middle" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">offRoute</text>
+<text x="48" y="132" font-size="50" fill="#F1F6FC" text-anchor="start" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">geo_corridor</text>
+<text x="48" y="182" font-size="29" fill="#F1F6FC" text-anchor="start" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">Route tracking for Flutter</text>
+<text x="48" y="222" font-size="21" fill="#AFC3DB" text-anchor="start" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">Know when someone leaves a planned route,</text>
+<text x="48" y="250" font-size="21" fill="#AFC3DB" text-anchor="start" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">comes back or arrives, even if the app is closed.</text>
+</g>
+</svg>

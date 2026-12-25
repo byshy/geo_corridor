@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 415" width="800" height="415" role="img" aria-labelledby="t d">
+<title id="t">The events of a trip</title>
+<desc id="d">A device follows a route: progress while it moves along, offRoute when it leaves the line by more than the tolerance, backOnRoute when it joins again, arrived at the end.</desc>
+<rect width="800" height="415" rx="20" fill="#0B1B33"/>
+<path d="M60 250H330" fill="none" stroke="#F1F6FC" stroke-opacity="0.9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M330 250H560" fill="none" stroke="#F1F6FC" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M560 250H740" fill="none" stroke="#F1F6FC" stroke-opacity="0.9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M330 250C370 250 360 130 445 130C530 130 520 250 560 250" fill="none" stroke="#FB923C" stroke-opacity="0.95" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 11"/>
+<rect x="60" y="222" width="680" height="56" rx="28" fill="#2DD4BF" fill-opacity=".12" stroke="#2DD4BF" stroke-opacity=".5" stroke-width="2" stroke-dasharray="7 6"/>
+<circle cx="60.0" cy="250.0" r="9" fill="#F1F6FC" stroke="#0B1B33" stroke-width="3"/>
+<circle cx="200.0" cy="250.0" r="12" fill="#2DD4BF" stroke="#0B1B33" stroke-width="3"/>
+<circle cx="385.0" cy="170.0" r="12" fill="#FB923C" stroke="#0B1B33" stroke-width="3"/>
+<circle cx="560.0" cy="250.0" r="12" fill="#2DD4BF" stroke="#0B1B33" stroke-width="3"/>
+<path d="M740 246c-15 -20 -22 -29 -22 -40a22 22 0 0 1 44 0c0 11 -7 20 -22 40z" fill="#F1F6FC"/><circle cx="740" cy="206" r="8" fill="#0B1B33"/>
+<text x="200" y="316" font-size="20" fill="#2DD4BF" text-anchor="middle" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">progress</text>
+<text x="200" y="342" font-size="18" fill="#AFC3DB" text-anchor="middle" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">every 1000 m*</text>
+<text x="372" y="146" font-size="20" fill="#FB923C" text-anchor="end" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">offRoute</text>
+<text x="372" y="120" font-size="18" fill="#AFC3DB" text-anchor="end" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">left the route</text>
+<text x="560" y="316" font-size="20" fill="#2DD4BF" text-anchor="middle" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">backOnRoute</text>
+<text x="560" y="342" font-size="18" fill="#AFC3DB" text-anchor="middle" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">joined it again</text>
+<text x="740" y="316" font-size="20" fill="#F1F6FC" text-anchor="middle" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">arrived</text>
+<text x="740" y="342" font-size="18" fill="#AFC3DB" text-anchor="middle" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">trip ends</text>
+<text x="400" y="60" font-size="24" fill="#F1F6FC" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">One trip, four kinds of event</text>
+<text x="400" y="388" font-size="18" fill="#AFC3DB" text-anchor="middle" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">* with the driving preset. The band is the tolerance around your line.</text>
+</svg>

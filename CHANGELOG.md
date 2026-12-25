@@ -1,3 +1,25 @@
+## 0.2.2
+
+- iOS setup: call `GeofenceForegroundServicePlugin.setPluginRegistrantCallback` in `AppDelegate`, as
+  shown in the README. Without it, an event is lost when iOS starts the closed app without a scene.
+- iOS: the app also keeps running after such a start, where `main` does not run and nothing calls
+  `resume`. The background handler now starts the service again. For a trip that was started
+  with an earlier version, open the app once.
+- iOS: with `highAccuracy` (the default) the app keeps running after iOS started it for a geofence, so
+  a route is followed much more closely while the app is closed. This uses more battery until the route
+  ends.
+- Android: with `highAccuracy` the service asks for a location every 5 seconds, was 20. Far fewer
+  small geofences are skipped while the app is closed. This can use more battery.
+- New `CorridorService.androidLocationInterval` to choose that interval, for example 20 seconds as
+  before.
+- Android: `NotificationIconData.backgroundColor` now colors the notification icon. It had no effect
+  before.
+- Uses `geofence_foreground_service` 1.9.0.
+- Supports Android 8.0 and 9: `minSdk` 26 is enough, was 29.
+- iOS 13 is enough with a Flutter version that supports it. The README asked for 15.
+- New README with diagrams, guides in `doc/` on behaviour, testing, troubleshooting and upgrading, and
+  an agent skill that teaches AI coding agents to integrate the package.
+
 ## 0.2.1
 
 - Leaving a road that several routes share, with the app closed, no longer reports a change to another

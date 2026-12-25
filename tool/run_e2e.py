@@ -113,12 +113,19 @@ class Android(Device):
     def pid(self):
         return self.adb('shell', 'pidof', ANDROID_ID, check=False).strip()
 
+    def end_command(self):
+        # Android 8 shows a crash dialog whatever the settings say, which keeps
+        # the process. This needs an image without Google Play.
+        if int(self.adb('shell', 'getprop', 'ro.build.version.sdk')) < 28:
+            return f'su 0 kill -9 $(pidof {ANDROID_ID})'
+        return f'am crash {ANDROID_ID}'
+
     def kill(self):
         # A crash dialog would keep the process.
         old = self.adb('shell', 'settings', 'get', 'global', 'hide_error_dialogs').strip()
         self.adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
         before = self.pid()
-        self.adb('shell', 'am', 'crash', ANDROID_ID)
+        self.adb('shell', self.end_command())
         time.sleep(4)
         restore = ['delete', 'global', 'hide_error_dialogs'] if old == 'null' else [
             'put', 'global', 'hide_error_dialogs', old]
@@ -131,7 +138,10 @@ class Android(Device):
         task = re.search(r'taskId=(\d+): ' + re.escape(ANDROID_ID), tasks)
         if not task:
             return False
-        self.adb('shell', 'am', 'stack', 'remove', task[1])
+        stack = task[1]
+        if int(self.adb('shell', 'getprop', 'ro.build.version.sdk')) < 30:
+            stack = re.findall(r'Stack id=(\d+)', tasks[:task.start()])[-1]
+        self.adb('shell', 'am', 'stack', 'remove', stack)
         time.sleep(4)
         gone = ANDROID_ID not in self.adb('shell', 'am', 'stack', 'list')
         self.open(MAPS)
@@ -140,7 +150,7 @@ class Android(Device):
         service = f'dumpsys activity services {ANDROID_ID} | grep -q isForeground=true'
         subprocess.Popen([ADB, '-s', self.serial, 'shell',
                           'settings put global hide_error_dialogs 1; '
-                          f'while {service}; do sleep 0.1; done; am crash {ANDROID_ID}; '
+                          f'while {service}; do sleep 0.1; done; {self.end_command()}; '
                           'sleep 5; settings delete global hide_error_dialogs'],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return gone
@@ -170,7 +180,9 @@ class Android(Device):
         return True
 
     def log(self):
-        return self.adb('logcat', '-d', '-T', self.since, '-s', 'flutter:I', check=False)
+        # Not with -T: on Android 9 that leaves out most of the lines.
+        lines = self.adb('logcat', '-d', '-s', 'flutter:I', check=False).splitlines(True)
+        return ''.join(line for line in lines if line[:18] >= self.since)
 
     def clean(self):
         self.alive = False

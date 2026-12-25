@@ -12,6 +12,7 @@ import 'core/engine.dart';
 import 'core/event.dart';
 import 'core/geo_point.dart';
 import 'core/log.dart';
+import 'core/ports.dart';
 import 'core/route_group.dart';
 import 'core/route_line.dart';
 import 'core/settings.dart';
@@ -29,6 +30,7 @@ class CorridorService {
     this.notificationIcon,
     this.serviceId,
     this.locationUpdateMode = LocationUpdateMode.highAccuracy,
+    this.androidLocationInterval,
   });
 
   /// A top level function marked `@pragma('vm:entry-point')` that calls
@@ -45,6 +47,14 @@ class CorridorService {
   /// How often the service asks for a location. Less saves battery, and makes
   /// the OS notice geofences later.
   final LocationUpdateMode locationUpdateMode;
+
+  /// How often the service asks for a location on Android, with
+  /// [LocationUpdateMode.highAccuracy] only. 5 seconds when left out, and at
+  /// least 1 second.
+  ///
+  /// A longer interval saves battery, but Android then notices geofences later
+  /// and misses those the device crosses between two locations.
+  final Duration? androidLocationInterval;
 }
 
 /// Tracks whether the device follows a route, or one of several.
@@ -128,13 +138,14 @@ class GeoCorridor {
     settings.validate();
     // Throws before anything has changed.
     RouteGroup([for (final route in routes) RouteLine(route)], settings);
-    if (service != null) await _startService(service);
+    final saved = service == null ? null : await _startService(service);
     final List<CorridorEvent> events;
     try {
       events = await _engine.start(
         routes: routes,
         settings: settings,
         ownsService: service != null,
+        service: saved,
         fix: currentLocation,
       );
     } catch (_) {
@@ -146,7 +157,15 @@ class GeoCorridor {
     events.forEach(_events.add);
   }
 
-  Future<void> _startService(CorridorService service) async {
+  Future<SavedService?> _startService(CorridorService service) async {
+    final interval = service.androidLocationInterval;
+    if (interval != null && interval < const Duration(seconds: 1)) {
+      throw ArgumentError.value(
+        interval,
+        'androidLocationInterval',
+        'must be at least 1 second',
+      );
+    }
     final started = await GeofenceForegroundService().startGeofencingService(
       notificationChannelId: service.notificationChannelId,
       contentTitle: service.notificationTitle,
@@ -155,10 +174,20 @@ class GeoCorridor {
       callbackDispatcher: service.callbackDispatcher,
       notificationIconData: service.notificationIcon,
       locationUpdateMode: service.locationUpdateMode,
+      androidLocationInterval: interval,
     );
     if (!started) {
       throw const CorridorException('The geofence service did not start.');
     }
+    final handle = PluginUtilities.getCallbackHandle(
+      service.callbackDispatcher,
+    );
+    return handle == null
+        ? null
+        : SavedService(
+            callbackHandle: handle.toRawHandle(),
+            updateMode: service.locationUpdateMode.wireName,
+          );
   }
 
   /// Call this when the app starts. Continues the route that was followed, if
@@ -170,10 +199,10 @@ class GeoCorridor {
   Future<CorridorProgress?> resume({CorridorService? service}) async {
     final before = await _engine.current();
     if (before == null) return null;
-    if (service != null && before.status != CorridorStatus.arrived) {
-      await _startService(service);
-    }
-    return _engine.resume();
+    final saved = service != null && before.status != CorridorStatus.arrived
+        ? await _startService(service)
+        : null;
+    return _engine.resume(service: saved);
   }
 
   /// Where the device is on the route, or null when no route is active. After

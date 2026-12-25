@@ -49,6 +49,8 @@ class FakeMonitor implements FenceMonitor {
   int adds = 0;
   int stops = 0;
   String? lastProbe;
+  final ensured = <SavedService>[];
+  bool refuseService = false;
 
   /// Ids to report as left when the device is outside from the start.
   final probes = <String>{};
@@ -87,6 +89,12 @@ class FakeMonitor implements FenceMonitor {
     if (refuseRemovals) return false;
     fences.remove(id);
     return true;
+  }
+
+  @override
+  Future<void> ensureService(SavedService service) async {
+    if (refuseService) throw StateError('refused');
+    ensured.add(service);
   }
 
   @override
@@ -641,6 +649,83 @@ void main() {
           expect(monitor.stops, 1);
         },
       );
+    });
+
+    group('the service, when the OS starts the app for a fence', () {
+      const service = SavedService(
+        callbackHandle: 7,
+        updateMode: 'highAccuracy',
+      );
+
+      Future<String> startWith(
+        SavedService? service, {
+        bool owns = true,
+      }) async {
+        await engine().start(
+          routes: [route],
+          settings: const CorridorSettings.driving(),
+          ownsService: owns,
+          service: service,
+        );
+        return monitor.fences.keys.first;
+      }
+
+      test('starts again with what the app saved', () async {
+        final id = await startWith(service);
+        expect(monitor.ensured, isEmpty);
+        await fence(engine(), id, true, 0);
+        expect(monitor.ensured.single.callbackHandle, 7);
+        expect(monitor.ensured.single.updateMode, 'highAccuracy');
+      });
+
+      test('uses what the last resume saved', () async {
+        final id = await startWith(service);
+        await engine().resume(
+          service: const SavedService(callbackHandle: 8, updateMode: 'off'),
+        );
+        await engine().resume();
+        await fence(engine(), id, true, 0);
+        expect(monitor.ensured.single.callbackHandle, 8);
+        expect(monitor.ensured.single.updateMode, 'off');
+      });
+
+      test('is left alone when the app runs it itself', () async {
+        final id = await startWith(null, owns: false);
+        await engine().resume(service: service);
+        await fence(engine(), id, true, 0);
+        expect(monitor.ensured, isEmpty);
+      });
+
+      test('is left alone with state of an older version', () async {
+        final id = await startWith(service);
+        final state =
+            jsonDecode(store.files['state.json']!) as Map<String, Object?>;
+        store.files['state.json'] = jsonEncode(state..remove('service'));
+        expect(await fence(engine(), id, true, 0), isNotEmpty);
+        expect(monitor.ensured, isEmpty);
+      });
+
+      test('stays off after stop and after arriving', () async {
+        final id = await startWith(service);
+        await engine().stop();
+        await fence(engine(), id, true, 0);
+        expect(monitor.ensured, isEmpty);
+
+        await startWith(service);
+        await fix(engine(), 19700);
+        final end = monitor.fences.keys.firstWhere((id) => id.endsWith('/end'));
+        await fence(engine(), end, true, 19990);
+        expect(monitor.stops, 2);
+        monitor.ensured.clear();
+        await fence(engine(), end, false, 21000);
+        expect(monitor.ensured, isEmpty);
+      });
+
+      test('does not cost the event when it fails', () async {
+        final id = await startWith(service);
+        monitor.refuseService = true;
+        expect(await fence(engine(), id, true, 0), isNotEmpty);
+      });
     });
 
     test('the handler may use the package', () async {
