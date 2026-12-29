@@ -104,8 +104,9 @@ class Android(Device):
     def open(self, package):
         for name in ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION']:
             self.adb('shell', 'pm', 'grant', package, f'android.permission.{name}', check=False)
-        self.adb('shell', 'monkey', '-p', package, '-c', 'android.intent.category.LAUNCHER', '1',
-                 check=False)
+        # Without --pct-syskeys, monkey fails on emulators that have no physical keys.
+        self.adb('shell', 'monkey', '-p', package, '--pct-syskeys', '0', '-c',
+                 'android.intent.category.LAUNCHER', '1', check=False)
 
     def launch(self):
         self.open(ANDROID_ID)

@@ -30,6 +30,9 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Points to a local copy of geofence_foreground_service.
+pubspec_overrides.yaml
+
 # Package-only exclusions. A .pubignore replaces .gitignore for pub, so the rules above are a copy.
 # The README loads these from raw.githubusercontent.com, so the package does not need them.
 # assets/screenshots stays in, because pubspec.yaml lists it.

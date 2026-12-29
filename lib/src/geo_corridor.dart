@@ -6,6 +6,7 @@ import 'package:geofence_foreground_service/constants/geofence_event_type.dart';
 import 'package:geofence_foreground_service/constants/location_update_mode.dart';
 import 'package:geofence_foreground_service/geofence_foreground_service.dart';
 import 'package:geofence_foreground_service/models/geofence_event.dart';
+import 'package:geofence_foreground_service/models/geofencing_status.dart';
 import 'package:geofence_foreground_service/models/notification_icon_data.dart';
 
 import 'core/engine.dart';
@@ -197,6 +198,23 @@ class GeoCorridor {
   /// Where the device is on the route, or null when no route is active. After
   /// arriving the route stays available until [stop] or the next [start].
   Future<CorridorProgress?> current() => _engine.current();
+
+  /// Whether the OS can report geofences right now, and what is in the way if
+  /// not: a missing permission, or location being turned off.
+  ///
+  /// Google Location Accuracy on Android is not covered. Throws a
+  /// `PlatformException` when it cannot be read.
+  Future<GeofencingStatus> getGeofencingStatus() =>
+      GeofenceForegroundService().getGeofencingStatus();
+
+  /// The current [GeofencingStatus], followed by a new one whenever it changes
+  /// while the app runs.
+  ///
+  /// Once a problem is solved, call [resume] with the same service as to
+  /// [start]: on Android the service has stopped when the user took the
+  /// permission away.
+  Stream<GeofencingStatus> get onGeofencingStatusChanged =>
+      GeofenceForegroundService().onStatusChanged;
 
   /// Passes a location from whatever source the app has. Optional: it makes
   /// tracking more precise while the app runs. Without an active route nothing

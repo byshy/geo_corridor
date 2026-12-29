@@ -3,6 +3,7 @@ library;
 
 export 'package:geofence_foreground_service/constants/location_update_mode.dart';
 export 'package:geofence_foreground_service/models/geofence_event.dart';
+export 'package:geofence_foreground_service/models/geofencing_status.dart';
 export 'package:geofence_foreground_service/models/notification_icon_data.dart';
 
 export 'src/core/engine.dart' show CorridorException, CorridorProgress;

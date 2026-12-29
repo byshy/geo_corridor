@@ -124,6 +124,8 @@ Future<bool> followRoute(List<GeoPoint> points) async {
   `status == CorridorStatus.arrived`, until `stop()`: do not show that as an active trip.
 - `start` **replaces** the active trip. Do not call it again for one that is still active.
 - Pass `currentLocation` to `start` when the device may not be at the start of the route.
+- Listen to `GeoCorridor.instance.onGeofencingStatusChanged` while there is a trip. Tell the user when
+  `status.canMonitorZones` is false, and call `resume(service: service)` once it is true again.
 - Call `stop()` when the user cancels. Arriving ends the trip by itself.
 - Does the app already use `geofence_foreground_service`? An app has one geofence handler. Move the existing one to
   `onOtherGeofence`, make its dispatcher call `GeoCorridor.handleBackground`, and leave out `service` if the app

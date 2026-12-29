@@ -246,6 +246,7 @@ without a dialog.
 > **Check for "always" yourself.** `start` throws a `CorridorException` when the OS refuses every geofence. On
 > iOS that is only so when the location was denied. It does not throw when the user was not asked yet or chose
 > "while in use", and then nothing is noticed while the app is closed.
+> [`getGeofencingStatus`](#when-a-permission-is-missing) tells you.
 
 ## Usage
 
@@ -257,6 +258,7 @@ without a dialog.
 | `resume(service:)` | **Every time the app starts**, with the same `service`. Continues the active trip. Returns null when there is none, and the last state with the status `arrived` after arriving |
 | `current()` | To show where the device is: distance, remaining distance, status |
 | `stop()` | The trip ends before the device has arrived |
+| `getGeofencingStatus()`, `onGeofencingStatusChanged` | To learn that a [permission or the location is missing](#when-a-permission-is-missing) |
 
 Arriving ends the trip by itself. Its last state stays available in `current()` until `stop` or the next
 `start`. Until then the route and the position on it are
@@ -315,6 +317,33 @@ await GeoCorridor.instance.addLocation(
   ),
 );
 ```
+
+### When a permission is missing
+
+The user can take a permission away or turn location off during a trip, and then nothing is noticed.
+`onGeofencingStatusChanged` gives the current status first and then every change. Listen to it on every start of
+the app, and call `resume` when the problem is solved:
+
+```dart
+var hadProblem = false;
+
+GeoCorridor.instance.onGeofencingStatusChanged.listen((status) async {
+  if (!status.canMonitorZones) {
+    hadProblem = true;
+    showProblems(status.problems); // yours: explain it, and offer the app's settings
+  } else if (hadProblem) {
+    hadProblem = false;
+    await GeoCorridor.instance.resume(service: service);
+  }
+});
+```
+
+`problems` can have `locationPermissionMissing`, `backgroundPermissionMissing` (not "always"),
+`preciseLocationMissing` and `locationTurnedOff`. `getGeofencingStatus()` gives the status once, for example to
+check it before `start`.
+
+Android ends the app when a permission is taken away, so your code finds out when the app is next opened. The
+status does not cover Google Location Accuracy on Android.
 
 ### Several routes
 

@@ -2,6 +2,11 @@
 
 The [changelog](../CHANGELOG.md) has the full list of changes.
 
+## From 0.2.4
+
+No code changes are required. You can now [tell the user](../README.md#when-a-permission-is-missing) when a missing
+permission keeps the trip from being followed, and continue it afterwards.
+
 ## From 0.2.3
 
 No code changes are required. With the app closed, `offRoute` can come earlier than before.

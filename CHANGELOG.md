@@ -1,3 +1,12 @@
+## 0.2.5
+
+- New `getGeofencingStatus` and `onGeofencingStatusChanged`: whether a missing permission or location being
+  turned off keeps the route from being followed. See
+  [When a permission is missing](https://github.com/byshy/geo_corridor#when-a-permission-is-missing).
+- Uses `geofence_foreground_service` 1.11.0. On Android geofences that were added or registered again while
+  location was off now work once it is on, and the service no longer crashes when it starts while location is
+  off, for example after a restart of the phone.
+
 ## 0.2.4
 
 - With the app closed, a detour far off the route is noticed sooner, and more often on iOS, which can report

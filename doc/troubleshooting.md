@@ -29,7 +29,9 @@ The iOS app **crashes** instead? The `location` background mode is missing in `I
 
 **On both platforms**
 
-- The user allowed the location only "while using the app". On iOS `start` does not throw then.
+- The user allowed the location only "while using the app", took the permission away, or turned location off. On iOS
+  `start` does not throw then. Show what
+  [`onGeofencingStatusChanged`](../README.md#when-a-permission-is-missing) reports.
 - `callbackDispatcher` lacks `@pragma('vm:entry-point')`, or something else in it sets a geofence handler. Use
   [`onOtherGeofence`](../README.md#geofences-of-your-own) for your own geofences.
 - You expect events in the `events` stream. It only works while the app runs. Use `handleBackground`.

@@ -29,3 +29,6 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 /build/
 /coverage/
+
+# Points to a local copy of geofence_foreground_service.
+pubspec_overrides.yaml

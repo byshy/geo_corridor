@@ -68,6 +68,9 @@ The route and the position on it are saved with every change, so any of these ca
   on Samsung) do not tell an app that was open during its update, and then this happens when it is opened.
 - **Force stop on Android.** Nothing runs until the user opens the app. `resume` then registers the geofences
   again.
+- **The user takes the permission away.** Nothing is noticed from then on. Android also ends the app, and the
+  service stops. The trip is kept: once the permission is back,
+  [`resume` continues it](../README.md#when-a-permission-is-missing).
 
 `resume` always registers all of them again and works out where the device is, so call it on every start of the
 app.
